@@ -1,22 +1,24 @@
-/* Notesy Offline-Ready Service Worker v35 (Network-First for fresh updates) */
-const CACHE_NAME = "notesy-pwa-v35";
+/* Notesy Offline-Ready Service Worker v36 (Network-First for fresh updates) */
+const CACHE_NAME = "notesy-pwa-v36";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./styles/tokens.css?v=15",
-  "./styles/app.css?v=32",
+  "./styles/app.css?v=33",
   "./js/icons.js?v=25",
-  "./js/store.js?v=18",
-  "./js/motion.js?v=1",
+  "./js/store.js?v=19",
+  "./js/themes.js?v=1",
+  "./js/motion.js?v=2",
   "./js/flashcard-importer.js?v=27",
   "./js/screens/auth.js?v=9",
-  "./js/screens/home.js?v=18",
+  "./js/screens/home.js?v=19",
   "./js/screens/workspaces.js?v=33",
-  "./js/screens/social.js?v=11",
+  "./js/screens/social.js?v=12",
   "./js/screens/life-os.js?v=2",
   "./js/screens/life-extra.js?v=2",
-  "./js/app.js?v=12",
+  "./js/screens/bloom-views.js?v=1",
+  "./js/app.js?v=13",
   "./icons/notesy-logo.png?v=12",
   "./icons/apple-touch-icon.png",
   "./icons/icon-512.png"

@@ -16,14 +16,21 @@
   let pomInterval = null;
 
   function applyTheme() {
-    const theme = Store.get().theme || "light";
-    document.documentElement.dataset.theme = theme;
+    const state = Store.get();
+    const pal = state.accentPalette;
+    if (pal && pal !== "default" && window.Notesy.Themes) {
+      window.Notesy.Themes.applyPalette(pal);
+    } else {
+      const theme = state.theme || "light";
+      document.documentElement.dataset.theme = theme;
+      const metaTheme = document.getElementById("meta-theme-color");
+      if (metaTheme) metaTheme.setAttribute("content", theme === "dark" ? "#2E0C17" : "#FDF4F5");
+    }
+    const isDark = document.documentElement.dataset.theme === "dark";
     const lbl = document.getElementById("ctrl-theme-label");
     const ico = document.getElementById("ctrl-theme-icon");
-    if (lbl) lbl.textContent = theme === "dark" ? "Cherry Cream" : "Burgundy Velvet";
-    if (ico) ico.innerHTML = Icons.get(theme === "dark" ? "sun" : "moon", 14);
-    const metaTheme = document.getElementById("meta-theme-color");
-    if (metaTheme) metaTheme.setAttribute("content", theme === "dark" ? "#2E0C17" : "#FDF4F5");
+    if (lbl) lbl.textContent = isDark ? "Cherry Cream" : "Burgundy Velvet";
+    if (ico) ico.innerHTML = Icons.get(isDark ? "sun" : "moon", 14);
   }
 
   function applyMobilePreview() {
@@ -39,8 +46,13 @@
   }
 
   function toggleTheme() {
-    Store.update(s => { s.theme = s.theme === "dark" ? "light" : "dark"; });
+    Store.update(s => {
+      const next = s.theme === "dark" ? "light" : "dark";
+      s.theme = next;
+      s.accentPalette = next === "dark" ? "burgundy" : "cherry";
+    });
     applyTheme();
+    window.Notesy.Themes?.playPop(600);
     toast(Store.get().theme === "dark" ? "Switched to Burgundy Velvet" : "Switched to Cherry Cream");
   }
 
@@ -78,7 +90,7 @@
     if (e.target === modalRoot) closeModal();
   });
 
-  /* ================= DESKTOP GLASS SIDEBAR (Contoh 1) ================= */
+  /* ================= DESKTOP GLASS SIDEBAR (Photo 1 Bloom Planner + 2027 Life OS) ================= */
   function renderSidebar(activeTab, hidden) {
     if (hidden) {
       sidebar.classList.add("hidden");
@@ -87,98 +99,147 @@
     sidebar.classList.remove("hidden");
     const state = Store.get();
     const pendingTasks = state.tasks.filter(t => !t.done).length;
+    const activeDl = (state.deadlines || []).filter(d => !d.done).length;
     const initials = state.user.name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
+    const lvl = window.Notesy.Themes
+      ? window.Notesy.Themes.getLevelInfo(state.lightPoints || 1240)
+      : { name: "Glow", points: 1240, pct: 48 };
 
-    const primary = [
-      { id: "home", label: "Today", icon: "home", badge: pendingTasks > 0 ? pendingTasks : "" },
-      { id: "schedule", label: "Schedule", icon: "calendar" },
+    const timeViews = [
+      { id: "home", label: "Today", icon: "sun", badge: pendingTasks > 0 ? pendingTasks : "" },
+      { id: "week", label: "Week", icon: "calendar" },
+      { id: "month", label: "Month", icon: "calendar" },
+      { id: "year", label: "Year", icon: "layers" },
+      { id: "notebook", label: "Agenda Notebook", icon: "book" },
+      { id: "schedule", label: "Schedule & Focus", icon: "clock" }
+    ];
+
+    const growthViews = [
+      { id: "goals", label: "Goals & Roadmap", icon: "target" },
       { id: "study", label: "Student Hub", icon: "gradCap", badge: `${state.study.examDaysLeft}d` },
-      { id: "habits", label: "Habits & Wellness", icon: "flame" },
+      { id: "career", label: "Academic & Career", icon: "briefcase", badge: "S6" },
+      { id: "vision", label: "Vision board", icon: "image" },
+      { id: "review", subTab: "letters", label: "Letters", icon: "mail" },
+      { id: "review", subTab: "review", label: "Review", icon: "feather" },
       { id: "editor", label: "Notes", icon: "file", badge: state.notes.length }
     ];
-    const secondary = [
-      { id: "journaling", label: "Journaling", icon: "book" },
+
+    const lifeViews = [
+      { id: "checkin", label: "Reminders & Check-in", icon: "bell", badge: activeDl > 0 ? activeDl : "" },
       { id: "finance", label: "Finance", icon: "wallet" },
+      { id: "wishlist", subTab: "budget", label: "Budget & Jars", icon: "sliders" },
+      { id: "wishlist", subTab: "wishlist", label: "Wishlist", icon: "gift" },
+      { id: "journaling", label: "Journaling", icon: "book" },
+      { id: "lifestyle", subTab: "selfcare", label: "Self-care & Body", icon: "heart" },
+      { id: "lifestyle", subTab: "home", label: "Home & Meal", icon: "home" },
+      { id: "lifestyle", subTab: "books", label: "Books", icon: "book" },
+      { id: "lifestyle", subTab: "travel", label: "Travel", icon: "plane" },
+      { id: "lifestyle", subTab: "garden", label: "Focus Garden", icon: "leaf" },
       { id: "search", label: "Explore", icon: "search" }
     ];
-    const activeDl = (state.deadlines || []).filter(d => !d.done).length;
-    const lifeOs = [
-      { id: "checkin", label: "Daily Check-in", icon: "compass", badge: activeDl > 0 ? activeDl : "" },
-      { id: "goals", label: "Goals & Roadmap", icon: "target" },
-      { id: "career", label: "Academic & Career", icon: "briefcase", badge: "S6" },
-      { id: "wishlist", label: "Wishlist & Budget+", icon: "gift" },
-      { id: "review", label: "Review & Letters", icon: "feather" },
-      { id: "lifestyle", label: "Self-Care & Life", icon: "leaf" }
-    ];
+
+    const isItemActive = (it) => {
+      if (it.subTab && it.id === "review") return activeTab === "review" && (state.reviews?.tab || "review") === it.subTab;
+      if (it.subTab && it.id === "wishlist") return activeTab === "wishlist" && (state.wishlistBudget?.tab || "wishlist") === it.subTab;
+      if (it.subTab && it.id === "lifestyle") return activeTab === "lifestyle" && (state.lifestyle?.tab || "selfcare") === it.subTab;
+      return activeTab === it.id;
+    };
+
+    const renderNavList = (list) => list.map(it => {
+      const act = isItemActive(it);
+      return `
+        <button class="sb-item ${act ? "active" : ""}" data-sb-nav="${it.id}" ${it.subTab ? `data-sb-sub="${it.subTab}"` : ""}>
+          ${Icons.get(it.icon, 16, act ? 2.2 : 1.85)}
+          <span>${it.label}</span>
+          ${it.badge ? `<span class="sb-badge">${it.badge}</span>` : ""}
+        </button>
+      `;
+    }).join("");
 
     sidebar.innerHTML = `
       <div class="sb-brand">
         <div class="sb-logo">${Icons.logoMark(24)}</div>
         <div>
-          <strong>Notesy</strong>
-          <span>Student Day OS</span>
+          <strong>My 2027</strong>
+          <span>Notesy • Planner & OS</span>
         </div>
       </div>
 
-      <div class="sb-group-label">Planner</div>
-      <nav class="sb-nav">
-        ${primary.map(it => `
-          <button class="sb-item ${activeTab === it.id ? "active" : ""}" data-sb-nav="${it.id}">
-            ${Icons.get(it.icon, 17, activeTab === it.id ? 2.2 : 1.9)}
-            <span>${it.label}</span>
-            ${it.badge ? `<span class="sb-badge">${it.badge}</span>` : ""}
-          </button>
-        `).join("")}
-      </nav>
+      <nav class="sb-nav">${renderNavList(timeViews)}</nav>
 
-      <div class="sb-group-label">Life Spaces</div>
-      <nav class="sb-nav">
-        ${secondary.map(it => `
-          <button class="sb-item ${activeTab === it.id ? "active" : ""}" data-sb-nav="${it.id}">
-            ${Icons.get(it.icon, 17, activeTab === it.id ? 2.2 : 1.9)}
-            <span>${it.label}</span>
-            ${it.badge ? `<span class="sb-badge">${it.badge}</span>` : ""}
-          </button>
-        `).join("")}
-      </nav>
+      <div class="sb-divider"></div>
+      <nav class="sb-nav">${renderNavList(growthViews)}</nav>
 
-      <div class="sb-group-label">2027 Life OS</div>
-      <nav class="sb-nav">
-        ${lifeOs.map(it => `
-          <button class="sb-item ${activeTab === it.id ? "active" : ""}" data-sb-nav="${it.id}">
-            ${Icons.get(it.icon, 17, activeTab === it.id ? 2.2 : 1.9)}
-            <span>${it.label}</span>
-            ${it.badge ? `<span class="sb-badge">${it.badge}</span>` : ""}
-          </button>
-        `).join("")}
-      </nav>
+      <div class="sb-divider"></div>
+      <nav class="sb-nav">${renderNavList(lifeViews)}</nav>
+
+      <!-- Highlighted Habit Tracker CTA (Photo 1 Signature!) -->
+      <button class="sb-habit-cta ${activeTab === "habits" ? "active" : ""}" data-sb-nav="habits">
+        ${Icons.get("sparkle", 15)} Habit Tracker
+      </button>
 
       <div class="sb-footer">
+        <!-- Your Level XP Card (Photo 1 Signature!) -->
+        <div class="sb-level-card">
+          <span class="sb-level-kicker">Your level</span>
+          <strong id="sb-level-name">${lvl.name}</strong>
+          <span class="sb-level-pts" id="sb-level-pts">${lvl.points.toLocaleString()} light points</span>
+          <div class="bar-track" style="height:5px;margin-top:6px;">
+            <div class="bar-fill" id="sb-level-bar" style="width:${lvl.pct}%;background:var(--grad-brand);"></div>
+          </div>
+        </div>
+
+        <!-- Cover & Colors Studio Buttons (Photo 1 & 4!) -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <button class="pill-btn" id="sb-open-cover" style="padding:7px 8px;font-size:11px;justify-content:center;">
+            ${Icons.get("image", 13)} Cover
+          </button>
+          <button class="pill-btn" id="sb-open-colors" style="padding:7px 8px;font-size:11px;justify-content:center;">
+            ${Icons.get("sliders", 13)} Colors
+          </button>
+        </div>
+
         <button class="sb-ai-cta" id="sb-open-ai">
           ${Icons.get("sparkle", 15)} Ask Notesy
         </button>
+
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-          <button class="pill-btn" id="sb-toggle-theme" style="padding:7px 8px;font-size:11px;">
-            ${Icons.get(state.theme === "dark" ? "sun" : "moon", 13)} ${state.theme === "dark" ? "Cherry Pink" : "Burgundy"}
+          <button class="pill-btn" id="sb-toggle-theme" style="padding:6px 8px;font-size:11px;justify-content:center;">
+            ${Icons.get(state.theme === "dark" ? "sun" : "moon", 13)} ${state.theme === "dark" ? "Light" : "Dark"}
           </button>
-          <button class="pill-btn" id="sb-toggle-mobile" style="padding:7px 8px;font-size:11px;">
+          <button class="pill-btn" id="sb-toggle-mobile" style="padding:6px 8px;font-size:11px;justify-content:center;">
             ${Icons.get("phone", 13)} Mobile
           </button>
         </div>
+
         <button class="sb-user-pill" data-sb-nav="profile">
-          <div class="avatar-circle" style="width:34px;height:34px;font-size:12px;">${initials}</div>
+          <div class="avatar-circle" style="width:32px;height:32px;font-size:11.5px;">${initials}</div>
           <div style="min-width:0;flex:1;">
             <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${state.user.name}</strong>
-            <span>Account & Theme</span>
+            <span>Account & Backup</span>
           </div>
         </button>
       </div>
     `;
 
     sidebar.querySelectorAll("[data-sb-nav]").forEach(btn => {
-      btn.addEventListener("click", () => navigate(btn.dataset.sbNav));
+      btn.addEventListener("click", () => {
+        const dest = btn.dataset.sbNav;
+        const sub = btn.dataset.sbSub;
+        if (sub) {
+          Store.update(s => {
+            if (dest === "review") s.reviews.tab = sub;
+            if (dest === "wishlist") s.wishlistBudget.tab = sub;
+            if (dest === "lifestyle") s.lifestyle.tab = sub;
+          });
+        }
+        window.Notesy.Themes?.playPop(540);
+        navigate(dest);
+      });
     });
     sidebar.querySelector("#sb-open-ai")?.addEventListener("click", () => toggleAssistant(true));
+    sidebar.querySelector("#sb-open-colors")?.addEventListener("click", () => window.Notesy.Themes?.openColorsModal(api));
+    sidebar.querySelector("#sb-open-cover")?.addEventListener("click", () => window.Notesy.Themes?.openCoverModal(api));
     sidebar.querySelector("#sb-toggle-theme")?.addEventListener("click", () => { toggleTheme(); render(true); });
     sidebar.querySelector("#sb-toggle-mobile")?.addEventListener("click", () => {
       Store.update(s => { s.mobilePreview = true; });

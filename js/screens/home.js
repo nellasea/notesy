@@ -420,12 +420,15 @@ window.Notesy.Screens.home = () => {
         <section style="margin-top:18px;">
           <div class="section-row">
             <h2>2027 Life OS — Pusat Kendali Aktivitas</h2>
-            <button class="section-link" data-open="checkin">Daily Check-in ›</button>
+            <button class="section-link" id="btn-home-colors">🎨 Colors & Sounds</button>
           </div>
           <div class="life-os-grid">
             ${[
+              { id: "notebook", title: "Agenda Notebook", sub: "Spiral hourly 06:00–21:00 & Top 3", ic: "book" },
+              { id: "month", title: "Week / Month / Year", sub: "Kalender 2027 & peta 12 bulan", ic: "calendar" },
+              { id: "vision", title: "Vision Board", sub: "Foto, wallpaper HP & 8 my folders", ic: "image" },
               { id: "checkin", title: "Daily Check-in", sub: `Mode: ${state.checkin?.mode === "bad" ? "Bad Mood (9)" : state.checkin?.mode === "free" ? "Free (12)" : "Good Mood (14)"}`, ic: "compass" },
-              { id: "goals", title: "Goals & Roadmap", sub: `${(state.goals2027?.roadmap || []).filter(r => r.done).length}/12 bln • Vision Board`, ic: "target" },
+              { id: "goals", title: "Goals & Roadmap", sub: `${(state.goals2027?.roadmap || []).filter(r => r.done).length}/12 bln • Kuartal & Ritme`, ic: "target" },
               { id: "career", title: "Academic & Career", sub: "Sem VI (17 SKS) • PM/AI & Portfolio", ic: "briefcase" },
               { id: "wishlist", title: "Wishlist & Budget+", sub: "Rp1,5jt • Savings Jar • No-Spend", ic: "gift" },
               { id: "review", title: "Review & Letters", sub: "Scorecard 1–5 & Surat Masa Depan", ic: "feather" },
@@ -468,6 +471,7 @@ window.Notesy.Screens.home = () => {
         app.render(true);
       });
       el.querySelector("#btn-home-ai")?.addEventListener("click", () => app.toggleAssistant(true));
+      el.querySelector("#btn-home-colors")?.addEventListener("click", () => window.Notesy.Themes?.openColorsModal(app));
       el.querySelector("#hero-ring-jump")?.addEventListener("click", () => app.navigate("schedule"));
       el.querySelector("#btn-new-note-link")?.addEventListener("click", () => app.navigate("editor", { noteId: "new" }));
 

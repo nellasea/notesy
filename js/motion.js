@@ -249,24 +249,30 @@ window.Notesy.Motion = (() => {
       // Water celebrations
       if (target.closest("#kpi-water-tap, #water-glass-tap, #btn-w-glass, #btn-w-bottle")) {
         burst(cx, cy, "water", 16);
+        window.Notesy.Themes?.playPop(680);
+        window.Notesy.Themes?.addLightPoints(10);
         return;
       }
 
       // Gold milestone celebrations
       if (target.closest("#pom-complete, #btn-hero-plan, #btn-timeline-plan, #sch-plan-btn, #btn-close-day, [data-wl-bought], [data-jar-add]")) {
         burst(cx, cy, "gold", 26);
+        window.Notesy.Themes?.playPop(740);
+        window.Notesy.Themes?.addLightPoints(25);
         return;
       }
 
       // Garden / Self-care celebrations
       if (target.closest("#btn-pull-jar, #workout-slide, [data-room-clean], #ath-add-km")) {
         burst(cx, cy, "garden", 20);
+        window.Notesy.Themes?.playPop(610);
+        window.Notesy.Themes?.addLightPoints(15);
         return;
       }
 
       // Cherry celebrations on checking items / stickers / wishlist save / no-spend / goals / roadmap
       const checkRow = target.closest(
-        "[data-ci-item], [data-tp-toggle], [data-close-chk], [data-dl-toggle], [data-to-id], [data-q-id], [data-rm-toggle], [data-kp-id], [data-pm-id], [data-bill-id], [data-scc-id], [data-pack-idx], [data-grc-id], [data-toggle-today], [data-sch-item], [data-block-id], [data-dw-inc]"
+        "[data-ci-item], [data-tp-toggle], [data-close-chk], [data-dl-toggle], [data-to-id], [data-q-id], [data-rm-toggle], [data-kp-id], [data-pm-id], [data-bill-id], [data-scc-id], [data-pack-idx], [data-grc-id], [data-toggle-today], [data-sch-item], [data-block-id], [data-dw-inc], [data-nb-top], [data-nb-extra]"
       );
       if (checkRow) {
         const alreadyDone =
@@ -275,12 +281,16 @@ window.Notesy.Motion = (() => {
           Boolean(checkRow.querySelector(".check-box.checked"));
         if (!alreadyDone || target.closest("[data-dw-inc]")) {
           burst(cx, cy, "cherry", 16);
+          window.Notesy.Themes?.playPop(580);
+          window.Notesy.Themes?.addLightPoints(15);
         }
         return;
       }
 
       if (target.closest("[data-wl-save], [data-ag-inc], [data-wr-inc], [data-bk-inc], [data-open-letter], .nospend-dot:not(.active), .sticker-btn:not(.active)")) {
         burst(cx, cy, "cherry", 15);
+        window.Notesy.Themes?.playPop(620);
+        window.Notesy.Themes?.addLightPoints(10);
       }
     }, true);
   }

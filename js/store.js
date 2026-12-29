@@ -193,7 +193,71 @@ window.Notesy.Store = (() => {
       ],
 
       /* ================= 2027 LIFE OS ADDITIONS (Notion + Video 1 + Video 2) ================= */
-      accentPalette: "default", // "default" (Cherry/Burgundy) | "lavender" | "sage" | "peach" | "ocean"
+      accentPalette: "cherry",
+      lightPoints: 1240,
+
+      /* Spiral Agenda & To-Do Notebook (Photo 2) */
+      notebook: {
+        hours: [
+          { h: 6, text: "", cat: "" },
+          { h: 7, text: "Morning walk & stretching", cat: "sport" },
+          { h: 8, text: "Sarapan & persiapan", cat: "other" },
+          { h: 9, text: "Magang / Deep work AI PM", cat: "work" },
+          { h: 10, text: "Study: Semester VI & Flutter", cat: "study" },
+          { h: 11, text: "Study: Review materi & soal", cat: "study" },
+          { h: 12, text: "", cat: "" },
+          { h: 13, text: "Lunch & istirahat siang", cat: "friends" },
+          { h: 14, text: "", cat: "" },
+          { h: 15, text: "Project: AI Student Assistant", cat: "work" },
+          { h: 16, text: "Project: Follow-up & dokumentasi", cat: "work" },
+          { h: 17, text: "Decompress / pulang", cat: "other" },
+          { h: 18, text: "Makan malam & ibadah", cat: "other" },
+          { h: 19, text: "Yoga & gentle stretch", cat: "sport" },
+          { h: 20, text: "English / baca 15 halaman", cat: "study" },
+          { h: 21, text: "Face mask + book", cat: "metime" }
+        ],
+        yesterdayHours: [
+          { h: 7, text: "Morning stretch 20m", cat: "sport" },
+          { h: 9, text: "Deep work: AI PM discovery", cat: "work" },
+          { h: 13, text: "Lunch break", cat: "friends" },
+          { h: 15, text: "Coding Flutter widgets", cat: "study" },
+          { h: 20, text: "Skincare + journaling", cat: "metime" }
+        ],
+        top3: [
+          { id: "nt1", text: "Selesaikan prioritas utama magang / kuliah", done: true },
+          { id: "nt2", text: "Catat pengeluaran & cek budget Rp1,5jt", done: false },
+          { id: "nt3", text: "Belajar AI / Flutter 60 menit", done: false }
+        ],
+        extraTodos: [
+          { id: "ne1", text: "Siapkan bahan untuk besok", done: false }
+        ]
+      },
+
+      /* Week / Month / Year 2027 Calendar Events (Photo 1) */
+      calendar2027: {
+        selectedMonth: 0,
+        selectedDay: 1,
+        events: {
+          "2027-01-01": ["Mulai Daily Learning Tracker — Mobile + English"],
+          "2027-01-04": ["AI/ML Foundations + TOEFL 10m"],
+          "2027-01-10": ["Deadline: Validasi 3 fitur inti AI Student Assistant"],
+          "2027-01-15": ["Konfirmasi KRS & MK Pilihan Semester VI"],
+          "2027-01-22": ["Kumpulkan berkas awal Kerja Praktek"],
+          "2027-01-31": ["Monthly Review Januari + 3 Prioritas Februari"]
+        }
+      },
+
+      /* 8 Physical Life Folders for Vision Board (Photo 3 "my folders") */
+      visionFolders: [
+        { id: "vf1", num: "01", name: "career", color: "#B52248", notes: ["Tembus magang AI Product / PM / BA", "Ship MVP AI Student Assistant"] },
+        { id: "vf2", num: "02", name: "money", color: "#5E1D44", notes: ["Tabungan minimum Rp300rb/bulan", "Disiplin budget Rp1,5jt"] },
+        { id: "vf3", num: "03", name: "travel", color: "#A18E86", notes: ["Weekend Escape ke Yogyakarta"] },
+        { id: "vf4", num: "04", name: "health", color: "#DF9FB2", notes: ["Tidur 7–8 jam & 8 gelas air", "Olahraga / yoga rutin"] },
+        { id: "vf5", num: "05", name: "home", color: "#C5B4AE", notes: ["Kamar & meja belajar selalu rapi"] },
+        { id: "vf6", num: "06", name: "me", color: "#7B5B61", notes: ["Belajar berkata tidak saat energi rendah"] },
+        { id: "vf7", num: "07", name: "love", color: "#E6B5BE", notes: ["Quality time hangat bersama keluarga & sahabat"] },
+        { id: "vf8", num: "08", name: "study", color: "#6E1E44", notes: ["Lulus 17 SKS Semester VI dengan IPK kuat", "Baca 1 buku/bulan"] }
+      ],
 
       /* 1. Daily Check-in & 3 Mood Modes (Notion Daily Check-in + Daily Planner & Video 1 Close Your Day) */
       checkin: {
@@ -561,6 +625,9 @@ window.Notesy.Store = (() => {
     out.lifestyle = Object.assign({}, defaults.lifestyle, saved.lifestyle || {});
     out.lifestyle.mealBalance = Object.assign({}, defaults.lifestyle.mealBalance, (saved.lifestyle && saved.lifestyle.mealBalance) || {});
     out.lifestyle.athlete = Object.assign({}, defaults.lifestyle.athlete, (saved.lifestyle && saved.lifestyle.athlete) || {});
+    out.notebook = Object.assign({}, defaults.notebook, saved.notebook || {});
+    out.calendar2027 = Object.assign({}, defaults.calendar2027, saved.calendar2027 || {});
+    out.calendar2027.events = Object.assign({}, defaults.calendar2027.events, (saved.calendar2027 && saved.calendar2027.events) || {});
     return out;
   }
 

@@ -253,6 +253,9 @@ window.Notesy.Screens.profile = () => {
                   <span style="font-size:11px;color:var(--text-muted);">Dark • Burgundy & Rose</span>
                 </button>
               </div>
+              <button class="pill-btn brand" id="prof-open-colors" style="width:100%;justify-content:center;margin-top:10px;">
+                🎨 Explore 20+ Color Palettes & Tap Sounds
+              </button>
             </div>
 
             <div class="card">
@@ -325,6 +328,7 @@ window.Notesy.Screens.profile = () => {
           app.render(true);
         });
       });
+      el.querySelector("#prof-open-colors")?.addEventListener("click", () => window.Notesy.Themes?.openColorsModal(app));
 
       el.querySelector("#plan-start-sl").addEventListener("change", (e) => {
         Store.update(s => { s.preferences.planStart = Number(e.target.value); });
