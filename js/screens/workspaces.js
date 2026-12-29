@@ -972,6 +972,32 @@ window.Notesy.Screens.habits = () => {
           `).join("")}
         </div>
 
+        <!-- Your Medals (Video 1 Habit Tracker Achievement Badges!) -->
+        <div class="section-row" style="margin-top:4px;">
+          <h2>Your Medals</h2>
+          <span class="section-link">Auto-unlocked from streaks</span>
+        </div>
+        <div class="medal-grid" style="margin-bottom:14px;">
+          ${(() => {
+            const maxStreak = Math.max(...state.habits.map(h => h.streak || 0), 0);
+            const medals = [
+              { title: "First Spark", desc: "Start a habit", icon: "✨", unlocked: state.habits.length > 0 },
+              { title: "Three in a Row", desc: "3-day streak", icon: "🌷", unlocked: maxStreak >= 3 },
+              { title: "One Week", desc: "7-day streak", icon: "🔥", unlocked: maxStreak >= 7 },
+              { title: "Hydration Star", desc: "Water goal", icon: "💧", unlocked: state.water.glasses >= state.water.goal },
+              { title: "Habit Hero", desc: "14-day streak", icon: "🏅", unlocked: maxStreak >= 14 },
+              { title: "Focus Master", desc: "2+ sprints", icon: "🎯", unlocked: state.pomodoro.sessionsDone >= 2 }
+            ];
+            return medals.map(m => `
+              <div class="medal-card ${m.unlocked ? "unlocked" : ""}">
+                <span class="medal-icon">${m.icon}</span>
+                <strong>${m.title}</strong>
+                <span>${m.desc}</span>
+              </div>
+            `).join("");
+          })()}
+        </div>
+
         <!-- Daily Progress Bar -->
         <div class="card" style="margin-bottom:14px;padding:14px 16px;">
           <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:6px;">

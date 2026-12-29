@@ -415,6 +415,51 @@ window.Notesy.Screens.home = () => {
             </div>
           </div>
         </section>
+
+        <!-- 2027 LIFE OS HUB & COMING UP (Additive Notion + Video 1 & 2 Shortcuts) -->
+        <section style="margin-top:18px;">
+          <div class="section-row">
+            <h2>2027 Life OS — Pusat Kendali Aktivitas</h2>
+            <button class="section-link" data-open="checkin">Daily Check-in ›</button>
+          </div>
+          <div class="life-os-grid">
+            ${[
+              { id: "checkin", title: "Daily Check-in", sub: `Mode: ${state.checkin?.mode === "bad" ? "Bad Mood (9)" : state.checkin?.mode === "free" ? "Free (12)" : "Good Mood (14)"}`, ic: "compass" },
+              { id: "goals", title: "Goals & Roadmap", sub: `${(state.goals2027?.roadmap || []).filter(r => r.done).length}/12 bln • Vision Board`, ic: "target" },
+              { id: "career", title: "Academic & Career", sub: "Sem VI (17 SKS) • PM/AI & Portfolio", ic: "briefcase" },
+              { id: "wishlist", title: "Wishlist & Budget+", sub: "Rp1,5jt • Savings Jar • No-Spend", ic: "gift" },
+              { id: "review", title: "Review & Letters", sub: "Scorecard 1–5 & Surat Masa Depan", ic: "feather" },
+              { id: "lifestyle", title: "Self-Care & Life", sub: "Yoga • Travel • Books • Home • Garden", ic: "leaf" }
+            ].map(item => `
+              <button class="card life-os-card" data-open="${item.id}">
+                <span class="life-os-ic">${Icons.get(item.ic, 18)}</span>
+                <div style="min-width:0;">
+                  <strong>${item.title}</strong>
+                  <span>${item.sub}</span>
+                </div>
+              </button>
+            `).join("")}
+          </div>
+
+          ${(state.deadlines || []).filter(d => !d.done).length ? `
+            <div class="card" style="margin-top:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <strong style="font-size:14px;">Coming Up — Deadlines 2027</strong>
+                <button class="section-link" data-open="checkin">Lihat semua</button>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:7px;">
+                ${state.deadlines.filter(d => !d.done).slice(0, 3).map(d => `
+                  <button class="coming-row" data-open="checkin">
+                    <span class="prio-badge prio-${d.priority.toLowerCase()}">${d.priority}</span>
+                    <span style="flex:1;text-align:left;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${d.title}</span>
+                    <span class="ws-tag" style="margin:0;">${d.area}</span>
+                    <span style="font-size:11px;color:var(--text-muted);font-weight:600;">${d.deadline}</span>
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+        </section>
       </div>
     `,
     bind(el, app) {
@@ -632,9 +677,15 @@ window.Notesy.Screens.search = (params = {}) => {
   const templates = [
     { id: "study", name: "Student Hub", desc: "3D Flip Flashcards, exam countdown & grade calculator", ic: "gradCap", col: "#7c3aed", bg: "var(--violet-100)" },
     { id: "schedule", name: "Schedule & Focus", desc: "Auto-planned timeline, courses & Pomodoro focus timer", ic: "calendar", col: "#4f46e5", bg: "var(--indigo-100)" },
-    { id: "habits", name: "Habits & Wellness", desc: "Water glass, sleep arc, slide workout & 7-day streaks", ic: "flame", col: "#d97706", bg: "var(--amber-100)" },
+    { id: "habits", name: "Habits & Wellness", desc: "Water glass, sleep arc, slide workout, medals & 7-day streaks", ic: "flame", col: "#d97706", bg: "var(--amber-100)" },
     { id: "journaling", name: "Journaling", desc: "Daily gratitude, mood tracker & reflection calendar", ic: "book", col: "#e11d62", bg: "var(--rose-100)" },
-    { id: "finance", name: "Financial Records", desc: "Income, expenses & Mandiri/BCA/BSI split", ic: "wallet", col: "#059669", bg: "var(--emerald-100)" }
+    { id: "finance", name: "Financial Records", desc: "Income, expenses & Mandiri/BCA/BSI split", ic: "wallet", col: "#059669", bg: "var(--emerald-100)" },
+    { id: "checkin", name: "Daily Check-in & Deadlines", desc: "3 Mood modes (Good/Bad/Free), Task Tracker 2027 & Close Your Day", ic: "compass", col: "#b51f35", bg: "var(--rose-100)" },
+    { id: "goals", name: "Goals, Roadmap & Vision 2027", desc: "Annual roadmap Jan–Des, quarterly map, weekly rhythm & Vision Board", ic: "target", col: "#9c3a45", bg: "var(--amber-100)" },
+    { id: "career", name: "Academic & Career Hub", desc: "Semester VI (17 SKS), KP, Daily Learning Tracker, PM/AI Roadmap & Portfolio", ic: "briefcase", col: "#575478", bg: "var(--indigo-100)" },
+    { id: "wishlist", name: "Wishlist & Budget 2027", desc: "Wishlist barang/pengalaman, pos Rp1,5jt, Savings Jar, No-Spend & Bills", ic: "gift", col: "#4b7d6a", bg: "var(--emerald-100)" },
+    { id: "review", name: "Review & Letters", desc: "Weekly scorecard 1–5, Monthly Wrap & Sealed Letters to Future Self", ic: "feather", col: "#a54962", bg: "var(--violet-100)" },
+    { id: "lifestyle", name: "Self-Care & Life Spaces", desc: "Daily Battery, Self-Care Jar, Yoga, Athlete, Travel, Books, Home & Garden", ic: "leaf", col: "#6b7e9e", bg: "var(--sky-100)" }
   ];
 
   const matchedTemplates = query

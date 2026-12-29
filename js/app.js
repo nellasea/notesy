@@ -103,6 +103,15 @@
       { id: "friends", label: "Chats", icon: "chat", badge: unreadTotal > 0 ? unreadTotal : "" },
       { id: "search", label: "Explore", icon: "search" }
     ];
+    const activeDl = (state.deadlines || []).filter(d => !d.done).length;
+    const lifeOs = [
+      { id: "checkin", label: "Daily Check-in", icon: "compass", badge: activeDl > 0 ? activeDl : "" },
+      { id: "goals", label: "Goals & Roadmap", icon: "target" },
+      { id: "career", label: "Academic & Career", icon: "briefcase", badge: "S6" },
+      { id: "wishlist", label: "Wishlist & Budget+", icon: "gift" },
+      { id: "review", label: "Review & Letters", icon: "feather" },
+      { id: "lifestyle", label: "Self-Care & Life", icon: "leaf" }
+    ];
 
     sidebar.innerHTML = `
       <div class="sb-brand">
@@ -127,6 +136,17 @@
       <div class="sb-group-label">Life Spaces</div>
       <nav class="sb-nav">
         ${secondary.map(it => `
+          <button class="sb-item ${activeTab === it.id ? "active" : ""}" data-sb-nav="${it.id}">
+            ${Icons.get(it.icon, 17, activeTab === it.id ? 2.2 : 1.9)}
+            <span>${it.label}</span>
+            ${it.badge ? `<span class="sb-badge">${it.badge}</span>` : ""}
+          </button>
+        `).join("")}
+      </nav>
+
+      <div class="sb-group-label">2027 Life OS</div>
+      <nav class="sb-nav">
+        ${lifeOs.map(it => `
           <button class="sb-item ${activeTab === it.id ? "active" : ""}" data-sb-nav="${it.id}">
             ${Icons.get(it.icon, 17, activeTab === it.id ? 2.2 : 1.9)}
             <span>${it.label}</span>
@@ -276,13 +296,37 @@
         s.tasks.unshift({ id: "t" + Date.now(), text: title, category: "Quick", duration: 1, done: false, plannedHour: null, color: "#e11d62" });
       });
       reply = `Added "${title}" to your To Plan list. Ask me to "Plan my day" to slot it into a free gap!`;
+    } else if (lower.includes("bad mood") || lower.includes("low energy")) {
+      Store.update(s => { s.checkin.mode = "bad"; });
+      currentRoute = "checkin";
+      reply = "Switched Daily Check-in to Bad Mood / Low Energy mode (9 core essentials). Take it gently today!";
+    } else if (lower.includes("good mood")) {
+      Store.update(s => { s.checkin.mode = "good"; });
+      currentRoute = "checkin";
+      reply = "Switched Daily Check-in to Good Mood (Magang) — 14 time blocks ready!";
+    } else if (lower.includes("free mode") || lower.includes("free condition")) {
+      Store.update(s => { s.checkin.mode = "free"; });
+      currentRoute = "checkin";
+      reply = "Switched Daily Check-in to Free Condition (12 deep-work blocks)!";
+    } else if (lower.includes("roadmap") || lower.includes("vision") || lower.includes("goal")) {
+      currentRoute = "goals";
+      reply = "Opened your 2027 Goals, Annual Roadmap & Vision Board!";
+    } else if (lower.includes("semester") || lower.includes("career") || lower.includes("portfolio") || lower.includes("pm")) {
+      currentRoute = "career";
+      reply = "Opened Academic & Career Hub (Semester VI 17 SKS, Daily Learning, PM Roadmap & Portfolio)!";
+    } else if (lower.includes("wishlist") || lower.includes("budget") || lower.includes("saving")) {
+      currentRoute = "wishlist";
+      reply = "Opened Wishlist, Monthly Budget Rp1,5jt, Savings Jars & No-Spend Days!";
+    } else if (lower.includes("self care") || lower.includes("yoga") || lower.includes("travel") || lower.includes("book")) {
+      currentRoute = "lifestyle";
+      reply = "Opened Self-Care & Life Spaces (Battery, Yoga, Travel, Books, Home & Garden)!";
     } else if (lower.includes("first") || lower.includes("focus") || lower.includes("priorit")) {
       const s = Store.get();
       const nextTask = s.tasks.find(t => !t.done);
       const lowWater = s.water.glasses < 4;
       reply = `Start with "${nextTask ? nextTask.text : "reviewing Kalkulus flashcards"}" — your ${s.study.examTitle} is in ${s.study.examDaysLeft} days.${lowWater ? ` Also grab a glass of water (you're at ${s.water.glasses}/${s.water.goal}).` : ""}`;
     } else {
-      reply = `Got it! Try commands like "Plan my day", "Move Statistics to 4pm", "Add 1 glass of water", "Add task Finish essay", or "What should I do first?".`;
+      reply = `Got it! Try commands like "Plan my day", "Bad mood", "Open roadmap", "Open wishlist", "Move Statistics to 4pm", "Add 1 glass of water", or "Add task Finish essay".`;
     }
 
     Store.update(s => {

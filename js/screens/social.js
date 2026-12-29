@@ -468,6 +468,11 @@ window.Notesy.Screens.profile = () => {
             </div>
 
             <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+              <button class="btn-soft" id="btn-export-json">${Icons.get("download", 16)} Export Backup Data (JSON)</button>
+              <label class="btn-soft" style="cursor:pointer;justify-content:center;">
+                ${Icons.get("upload", 16)} Import Backup Data (JSON)
+                <input id="inp-import-json" type="file" accept="application/json,.json" style="display:none;" />
+              </label>
               <button class="btn-soft" id="btn-contacts">${Icons.get("phone", 16)} Open Contacts Directory</button>
               <button class="btn-soft" id="btn-onboarding">${Icons.get("sparkle", 15)} Revisit Onboarding</button>
               <button class="btn-soft" id="btn-reset" style="background:var(--bg-subtle);color:var(--text-secondary);">
@@ -507,6 +512,33 @@ window.Notesy.Screens.profile = () => {
         });
       });
 
+      el.querySelector("#btn-export-json")?.addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(Store.get(), null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `notesy-2027-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        app.toast("💾 Backup JSON berhasil diunduh!");
+      });
+      el.querySelector("#inp-import-json")?.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(String(reader.result || "{}"));
+            if (!data || typeof data !== "object") throw new Error("Invalid");
+            Store.update(s => { Object.assign(s, data); });
+            app.toast("✨ Backup JSON berhasil dipulihkan!");
+            app.render(true);
+          } catch (_) {
+            app.toast("Gagal membaca file backup JSON");
+          }
+        };
+        reader.readAsText(file);
+      });
       el.querySelector("#btn-contacts").addEventListener("click", () => app.navigate("friends", { mode: "contacts" }));
       el.querySelector("#btn-onboarding").addEventListener("click", () => app.navigate("welcome"));
       el.querySelector("#btn-reset").addEventListener("click", () => {
