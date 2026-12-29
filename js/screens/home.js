@@ -427,10 +427,10 @@ window.Notesy.Screens.home = () => {
               { id: "notebook", title: "Agenda Notebook", sub: "Spiral hourly 06:00–21:00 & Top 3", ic: "book" },
               { id: "month", title: "Week / Month / Year", sub: "Kalender 2027 & peta 12 bulan", ic: "calendar" },
               { id: "vision", title: "Vision Board", sub: "Foto, wallpaper HP & 8 my folders", ic: "image" },
-              { id: "checkin", title: "Daily Check-in", sub: `Mode: ${state.checkin?.mode === "bad" ? "Bad Mood (9)" : state.checkin?.mode === "free" ? "Free (12)" : "Good Mood (14)"}`, ic: "compass" },
+              { id: "checkin", title: "Daily Check-in", sub: `Mode: ${state.checkin?.mode === "bad" ? "Low Energy" : state.checkin?.mode === "free" ? "Free Day" : "Productive Day"}`, ic: "compass" },
               { id: "goals", title: "Goals & Roadmap", sub: `${(state.goals2027?.roadmap || []).filter(r => r.done).length}/12 bln • Kuartal & Ritme`, ic: "target" },
-              { id: "career", title: "Academic & Career", sub: "Sem VI (17 SKS) • PM/AI & Portfolio", ic: "briefcase" },
-              { id: "wishlist", title: "Wishlist & Budget+", sub: "Rp1,5jt • Savings Jar • No-Spend", ic: "gift" },
+              { id: "career", title: "Academic & Career", sub: "Courses • Skills & Portfolio", ic: "briefcase" },
+              { id: "wishlist", title: "Wishlist & Budget+", sub: "Monthly Budget • Savings Jars • No-Spend", ic: "gift" },
               { id: "review", title: "Review & Letters", sub: "Scorecard 1–5 & Surat Masa Depan", ic: "feather" },
               { id: "lifestyle", title: "Self-Care & Life", sub: "Yoga • Travel • Books • Home • Garden", ic: "leaf" }
             ].map(item => `
@@ -683,11 +683,11 @@ window.Notesy.Screens.search = (params = {}) => {
     { id: "schedule", name: "Schedule & Focus", desc: "Auto-planned timeline, courses & Pomodoro focus timer", ic: "calendar", col: "#4f46e5", bg: "var(--indigo-100)" },
     { id: "habits", name: "Habits & Wellness", desc: "Water glass, sleep arc, slide workout, medals & 7-day streaks", ic: "flame", col: "#d97706", bg: "var(--amber-100)" },
     { id: "journaling", name: "Journaling", desc: "Daily gratitude, mood tracker & reflection calendar", ic: "book", col: "#e11d62", bg: "var(--rose-100)" },
-    { id: "finance", name: "Financial Records", desc: "Income, expenses & Mandiri/BCA/BSI split", ic: "wallet", col: "#059669", bg: "var(--emerald-100)" },
-    { id: "checkin", name: "Daily Check-in & Deadlines", desc: "3 Mood modes (Good/Bad/Free), Task Tracker 2027 & Close Your Day", ic: "compass", col: "#b51f35", bg: "var(--rose-100)" },
-    { id: "goals", name: "Goals, Roadmap & Vision 2027", desc: "Annual roadmap Jan–Des, quarterly map, weekly rhythm & Vision Board", ic: "target", col: "#9c3a45", bg: "var(--amber-100)" },
-    { id: "career", name: "Academic & Career Hub", desc: "Semester VI (17 SKS), KP, Daily Learning Tracker, PM/AI Roadmap & Portfolio", ic: "briefcase", col: "#575478", bg: "var(--indigo-100)" },
-    { id: "wishlist", name: "Wishlist & Budget 2027", desc: "Wishlist barang/pengalaman, pos Rp1,5jt, Savings Jar, No-Spend & Bills", ic: "gift", col: "#4b7d6a", bg: "var(--emerald-100)" },
+    { id: "finance", name: "Financial Records", desc: "Income, expenses & multi-account balance split", ic: "wallet", col: "#059669", bg: "var(--emerald-100)" },
+    { id: "checkin", name: "Daily Check-in & Deadlines", desc: "3 Mood modes (Good/Bad/Free), Task Tracker & Close Your Day", ic: "compass", col: "#b51f35", bg: "var(--rose-100)" },
+    { id: "goals", name: "Goals, Roadmap & Vision", desc: "Annual roadmap Jan–Des, quarterly map, weekly rhythm & Vision Board", ic: "target", col: "#9c3a45", bg: "var(--amber-100)" },
+    { id: "career", name: "Academic & Career Hub", desc: "Courses, Checklist, Daily Learning Tracker, Career Roadmap & Portfolio", ic: "briefcase", col: "#575478", bg: "var(--indigo-100)" },
+    { id: "wishlist", name: "Wishlist & Budget", desc: "Wishlist items & experiences, Monthly Budget, Savings Jars, No-Spend & Bills", ic: "gift", col: "#4b7d6a", bg: "var(--emerald-100)" },
     { id: "review", name: "Review & Letters", desc: "Weekly scorecard 1–5, Monthly Wrap & Sealed Letters to Future Self", ic: "feather", col: "#a54962", bg: "var(--violet-100)" },
     { id: "lifestyle", name: "Self-Care & Life Spaces", desc: "Daily Battery, Self-Care Jar, Yoga, Athlete, Travel, Books, Home & Garden", ic: "leaf", col: "#6b7e9e", bg: "var(--sky-100)" }
   ];

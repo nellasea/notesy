@@ -77,12 +77,24 @@ window.Notesy.Cloud = (() => {
       if (data && data.state && Object.keys(data.state).length > 0) {
         Store.replaceFromCloud(data.state, user);
       } else {
-        // First time this account connects: seed cloud with current local workspace
-        Store.update(s => {
-          s.loggedIn = true;
-          if (user.email) s.user.email = user.email;
-          if (user.user_metadata?.full_name) s.user.name = user.user_metadata.full_name;
-        }, { skipCloudPush: true });
+        // First time this account connects:
+        // If local workspace already belongs to this same email (or has no prior owner), migrate it;
+        // otherwise start this new user with a clean generic default workspace (never leak another user's data).
+        const curLocal = Store.get();
+        const localEmail = (curLocal.user?.email || "").trim().toLowerCase();
+        const authEmail = (user.email || "").trim().toLowerCase();
+        const isDifferentUser = Boolean(localEmail && authEmail && localEmail !== authEmail);
+        const displayName = user.user_metadata?.full_name || (!isDifferentUser && curLocal.user?.name) || "Notesy User";
+
+        if (isDifferentUser) {
+          Store.createFreshWorkspace({ name: displayName, email: user.email || "", loggedIn: true });
+        } else {
+          Store.update(s => {
+            s.loggedIn = true;
+            if (user.email) s.user.email = user.email;
+            if (user.user_metadata?.full_name) s.user.name = user.user_metadata.full_name;
+          }, { skipCloudPush: true });
+        }
         await pushNow();
       }
 
@@ -90,7 +102,7 @@ window.Notesy.Cloud = (() => {
       const cur = Store.get();
       await sb.from("profiles").upsert({
         id: user.id,
-        full_name: cur.user.name || "Nayla Saskia",
+        full_name: cur.user.name || "Notesy User",
         email: user.email || cur.user.email,
         phone: cur.user.phone || "",
         bio: cur.user.bio || "",
@@ -133,7 +145,7 @@ window.Notesy.Cloud = (() => {
 
       await sb.from("profiles").upsert({
         id: currentUser.id,
-        full_name: state.user.name || "Nayla Saskia",
+        full_name: state.user.name || "Notesy User",
         email: currentUser.email || state.user.email,
         phone: state.user.phone || "",
         bio: state.user.bio || "",
@@ -220,16 +232,38 @@ window.Notesy.Cloud = (() => {
   async function signUp({ email, password, fullName }) {
     const sb = initClient();
     if (!sb) throw new Error("Supabase SDK belum termuat (cek koneksi internet).");
+    const redirectUrl = window.location.origin + window.location.pathname;
     const { data, error } = await sb.auth.signUp({
       email,
       password,
-      options: { data: { full_name: fullName } }
+      options: {
+        emailRedirectTo: redirectUrl,
+        data: { full_name: fullName }
+      }
     });
     if (error) throw error;
+    if (data.session?.user) {
+      currentUser = data.session.user;
+      window.Notesy.Store.createFreshWorkspace({ name: fullName || "Notesy User", email, loggedIn: true });
+      await pushNow();
+      subscribeRealtime(currentUser);
+    }
     return {
       user: data.user,
       needsEmailConfirm: Boolean(data.user && !data.session)
     };
+  }
+
+  async function resendConfirmation(email) {
+    const sb = initClient();
+    if (!sb) throw new Error("Supabase SDK belum termuat (cek koneksi internet).");
+    const redirectUrl = window.location.origin + window.location.pathname;
+    const { error } = await sb.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: redirectUrl }
+    });
+    if (error) throw error;
   }
 
   async function signIn({ email, password }) {
@@ -254,10 +288,15 @@ window.Notesy.Cloud = (() => {
   async function signOut() {
     const sb = initClient();
     clearTimeout(pushTimer);
+    if (realtimeChannel && sb) {
+      try { sb.removeChannel(realtimeChannel); } catch (_) {}
+      realtimeChannel = null;
+    }
     if (sb) await sb.auth.signOut();
     currentUser = null;
     syncStatus = "local";
     syncError = "";
+    window.Notesy.Store.reset({ loggedIn: false, skipCloudPush: true });
     notify();
   }
 
@@ -269,6 +308,7 @@ window.Notesy.Cloud = (() => {
     pushNow,
     pullNow: () => currentUser ? pullOrSeedWorkspace(currentUser) : Promise.resolve(),
     signUp,
+    resendConfirmation,
     signIn,
     resetPassword,
     signOut

@@ -52,7 +52,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
 
     const quickTemplates = [
       { label: "+ Study 1h", text: "Study session (1h)", cat: "study" },
-      { label: "+ Work", text: "Deep work / Magang", cat: "work" },
+      { label: "+ Work", text: "Deep work session", cat: "work" },
       { label: "+ Gym", text: "Workout / Stretching", cat: "sport" },
       { label: "+ Lunch", text: "Lunch & break", cat: "friends" },
       { label: "+ Call mum", text: "Call family", cat: "friends" },
@@ -276,12 +276,12 @@ window.Notesy.Screens = window.Notesy.Screens || {};
     const { Icons, Store } = window.Notesy;
     const state = Store.get();
     const weekBlueprint = [
-      { day: "Senin", theme: "AI / ML (60m) + TOEFL 10m", badge: "Deep Study", color: "#8B5CF6" },
-      { day: "Selasa", theme: "Mobile / Flutter (60m)", badge: "Tech Build", color: "#4F7CAC" },
-      { day: "Rabu", theme: "UI/UX Design & Audit (30m)", badge: "Product UX", color: "#E11D62" },
-      { day: "Kamis", theme: "AI / ML + Cloud Lab (60m)", badge: "Applied AI", color: "#8B5CF6" },
-      { day: "Jumat", theme: "Mobile / Flutter + English 10m", badge: "Shipping", color: "#5E917D" },
-      { day: "Sabtu", theme: "Project Integrasi (AI Student Assistant)", badge: "Portfolio", color: "#D97706" },
+      { day: "Senin", theme: "Core Study / Focus Block (60m)", badge: "Deep Study", color: "#8B5CF6" },
+      { day: "Selasa", theme: "Skill Practice & Exercises (60m)", badge: "Practice", color: "#4F7CAC" },
+      { day: "Rabu", theme: "Creative / Reading & Notes (45m)", badge: "Explore", color: "#E11D62" },
+      { day: "Kamis", theme: "Core Study & Lab Review (60m)", badge: "Focus", color: "#8B5CF6" },
+      { day: "Jumat", theme: "Wrap-up Tasks & Weekly Goals", badge: "Shipping", color: "#5E917D" },
+      { day: "Sabtu", theme: "Personal Project & Hobbies", badge: "Portfolio", color: "#D97706" },
       { day: "Minggu", theme: "Weekly Review, Scorecard & Recovery", badge: "Reset", color: "#B51F35" }
     ];
 

@@ -20,10 +20,10 @@ function authRightShowcase(headline, sub) {
             <span>Real-time Cloud</span>
           </div>
           <div class="auth-preview-pills">
-            <span class="auth-preview-pill" style="background:#BF2B54;">09:00 Kalkulus</span>
-            <span class="auth-preview-pill" style="background:#5B000A;">11:00 Logika</span>
-            <span class="auth-preview-pill" style="background:#DA6C81;">15:00 Statistics Lab</span>
-            <span class="auth-preview-pill" style="background:#DAA8B1;color:#5B000A;">✨ Flashcards</span>
+            <span class="auth-preview-pill" style="background:#BF2B54;">09:00 Focus Block</span>
+            <span class="auth-preview-pill" style="background:#5B000A;">13:30 Study Group</span>
+            <span class="auth-preview-pill" style="background:#DA6C81;">✨ Flashcards</span>
+            <span class="auth-preview-pill" style="background:#DAA8B1;color:#5B000A;">💧 Daily Habits</span>
           </div>
         </div>
       </div>
@@ -52,7 +52,7 @@ window.Notesy.Screens.welcome = () => {
                 <div class="sb-logo">${Icons.logoMark(36)}</div>
                 <strong style="font-size:17px;font-weight:700;">Notesy</strong>
               </div>
-              <h1 style="font-size:32px;font-weight:700;line-height:1.15;margin-bottom:8px;">Hello, ${Store.get().user.name.split(" ")[0]}</h1>
+              <h1 style="font-size:32px;font-weight:700;line-height:1.15;margin-bottom:8px;">${Store.get().user.name && Store.get().user.name !== "Notesy User" ? `Hello, ${Store.get().user.name.split(" ")[0]}` : "Welcome to Notesy"}</h1>
               <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:18px;">Pick what matters most to you — Notesy syncs your workspace across laptop & phone via Supabase.</p>
 
               <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:22px;">
@@ -117,6 +117,9 @@ window.Notesy.Screens.login = () => {
               <p style="font-size:13px;color:var(--text-secondary);margin-bottom:20px;">Sign in to sync your Notesy workspace via Supabase Cloud.</p>
 
               <div id="login-msg" style="display:none;margin-bottom:14px;padding:10px 12px;border-radius:12px;background:var(--rose-100);color:var(--rose-600);font-size:12px;font-weight:600;"></div>
+              <button type="button" class="btn-soft" id="btn-resend-confirm" style="display:none;margin-bottom:14px;font-size:12px;">
+                Kirim Ulang Email Verifikasi
+              </button>
 
               <form id="login-form">
                 <div class="field-group">
@@ -161,12 +164,30 @@ window.Notesy.Screens.login = () => {
     `,
     bind(el, app) {
       const msgBox = el.querySelector("#login-msg");
+      const resendBtn = el.querySelector("#btn-resend-confirm");
       const showMsg = (txt, isOk = false) => {
         msgBox.style.display = "block";
         msgBox.style.background = isOk ? "var(--emerald-100)" : "var(--rose-100)";
         msgBox.style.color = isOk ? "var(--emerald-600)" : "var(--rose-600)";
         msgBox.textContent = txt;
       };
+
+      resendBtn?.addEventListener("click", async () => {
+        const email = el.querySelector("#login-email").value.trim();
+        if (!email) return showMsg("Masukkan alamat email terlebih dahulu.");
+        resendBtn.disabled = true;
+        resendBtn.textContent = "Mengirim ulang...";
+        try {
+          await Cloud.resendConfirmation(email);
+          showMsg("Email verifikasi baru sudah dikirim ke " + email + ". Cek Inbox atau Spam, klik link-nya, lalu Sign In lagi.", true);
+          resendBtn.style.display = "none";
+        } catch (err) {
+          showMsg(err?.message || "Gagal mengirim ulang email verifikasi.");
+        } finally {
+          resendBtn.disabled = false;
+          resendBtn.textContent = "Kirim Ulang Email Verifikasi";
+        }
+      });
 
       el.querySelector("#btn-back-welcome").addEventListener("click", () => app.navigate("home"));
       el.querySelector("#btn-go-signup").addEventListener("click", () => app.navigate("signup"));
@@ -200,13 +221,20 @@ window.Notesy.Screens.login = () => {
         btn.disabled = true;
         btn.textContent = "Signing in...";
         msgBox.style.display = "none";
+        if (resendBtn) resendBtn.style.display = "none";
         try {
           await Cloud.signIn({ email, password });
           Store.update(s => { s.loggedIn = true; s.user.email = email; }, { skipCloudPush: true });
           app.toast("☁️ Signed in & synced with Supabase!");
           app.navigate("home");
         } catch (err) {
-          showMsg(err?.message || "Email atau password salah.");
+          const msg = err?.message || "Email atau password salah.";
+          if (/not confirmed/i.test(msg)) {
+            showMsg("Email kamu belum dikonfirmasi. Cek Inbox/Spam Gmail untuk klik link verifikasi, atau kirim ulang di bawah.");
+            if (resendBtn) resendBtn.style.display = "flex";
+          } else {
+            showMsg(msg);
+          }
           btn.disabled = false;
           btn.textContent = "Sign In with Supabase";
         }
@@ -235,14 +263,14 @@ window.Notesy.Screens.signup = () => {
                   <label class="field-label" for="su-name">Full Name</label>
                   <div class="field-input-wrap">
                     <span style="color:var(--rose-500)">${Icons.get("user", 17)}</span>
-                    <input id="su-name" type="text" value="${Store.get().user.name || "Nayla Saskia"}" required />
+                    <input id="su-name" type="text" placeholder="Your full name" required />
                   </div>
                 </div>
                 <div class="field-group">
                   <label class="field-label" for="su-email">Email Address</label>
                   <div class="field-input-wrap">
                     <span style="color:var(--rose-500)">${Icons.get("mail", 17)}</span>
-                    <input id="su-email" type="email" value="${Store.get().user.email || ""}" placeholder="you@email.com" required />
+                    <input id="su-email" type="email" placeholder="you@email.com" required />
                   </div>
                 </div>
                 <div class="field-group">
@@ -279,7 +307,7 @@ window.Notesy.Screens.signup = () => {
       el.querySelector("#signup-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         const btn = el.querySelector("#btn-su-submit");
-        const fullName = el.querySelector("#su-name").value.trim() || "Nayla Saskia";
+        const fullName = el.querySelector("#su-name").value.trim() || "Notesy User";
         const email = el.querySelector("#su-email").value.trim();
         const password = el.querySelector("#su-pass").value;
 
@@ -288,14 +316,12 @@ window.Notesy.Screens.signup = () => {
         msgBox.style.display = "none";
 
         try {
-          Store.update(s => { s.user.name = fullName; s.user.email = email; }, { skipCloudPush: true });
           const res = await Cloud.signUp({ email, password, fullName });
           if (res.needsEmailConfirm) {
-            showMsg("Akun dibuat! Cek inbox emailmu untuk klik link verifikasi, lalu Sign In.", true);
+            showMsg("Akun dibuat! Cek inbox / spam emailmu untuk klik link verifikasi, lalu Sign In.", true);
             btn.disabled = false;
             btn.textContent = "Create Account";
           } else {
-            Store.update(s => { s.loggedIn = true; }, { skipCloudPush: true });
             app.toast("☁️ Cloud account created & synced!");
             app.navigate("home");
           }

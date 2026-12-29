@@ -136,7 +136,7 @@
     const growthViews = [
       { id: "goals", label: "Goals & Roadmap", icon: "target" },
       { id: "study", label: "Student Hub", icon: "gradCap", badge: `${state.study.examDaysLeft}d` },
-      { id: "career", label: "Academic & Career", icon: "briefcase", badge: "S6" },
+      { id: "career", label: "Academic & Career", icon: "briefcase" },
       { id: "vision", label: "Vision board", icon: "image" },
       { id: "review", subTab: "letters", label: "Letters", icon: "mail" },
       { id: "review", subTab: "review", label: "Review", icon: "feather" },
@@ -429,20 +429,20 @@
     } else if (lower.includes("good mood")) {
       Store.update(s => { s.checkin.mode = "good"; });
       currentRoute = "checkin";
-      reply = "Switched Daily Check-in to Good Mood (Magang) — 14 time blocks ready!";
+      reply = "Switched Daily Check-in to Good Mood (Productive Day) mode!";
     } else if (lower.includes("free mode") || lower.includes("free condition")) {
       Store.update(s => { s.checkin.mode = "free"; });
       currentRoute = "checkin";
-      reply = "Switched Daily Check-in to Free Condition (12 deep-work blocks)!";
+      reply = "Switched Daily Check-in to Free Day / Deep Work mode!";
     } else if (lower.includes("roadmap") || lower.includes("vision") || lower.includes("goal")) {
       currentRoute = "goals";
-      reply = "Opened your 2027 Goals, Annual Roadmap & Vision Board!";
+      reply = "Opened your Goals, Annual Roadmap & Vision Board!";
     } else if (lower.includes("semester") || lower.includes("career") || lower.includes("portfolio") || lower.includes("pm")) {
       currentRoute = "career";
-      reply = "Opened Academic & Career Hub (Semester VI 17 SKS, Daily Learning, PM Roadmap & Portfolio)!";
+      reply = "Opened Academic & Career Hub (Courses, Daily Learning, Skill Roadmap & Portfolio)!";
     } else if (lower.includes("wishlist") || lower.includes("budget") || lower.includes("saving")) {
       currentRoute = "wishlist";
-      reply = "Opened Wishlist, Monthly Budget Rp1,5jt, Savings Jars & No-Spend Days!";
+      reply = "Opened Wishlist, Monthly Budget, Savings Jars & No-Spend Days!";
     } else if (lower.includes("self care") || lower.includes("yoga") || lower.includes("travel") || lower.includes("book")) {
       currentRoute = "lifestyle";
       reply = "Opened Self-Care & Life Spaces (Battery, Yoga, Travel, Books, Home & Garden)!";

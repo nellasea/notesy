@@ -42,8 +42,8 @@ window.Notesy.Screens = window.Notesy.Screens || {};
           <div class="sub-header">
             <button class="icon-btn" id="wl-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
             <div class="sub-header-titles">
-              <h1>Wishlist & Budget 2027</h1>
-              <p>Wishlist barang & pengalaman, pos Rp1,5jt, Savings Jar & No-Spend Days</p>
+              <h1>Wishlist & Budget</h1>
+              <p>Wishlist items & experiences, Monthly Budget, Savings Jars & No-Spend Days</p>
             </div>
             <button class="pill-btn brand" id="wl-add-btn">
               ${Icons.get("plus", 14, 2.4)} ${tab === "bills" ? "Tagihan" : "Wishlist"}
@@ -52,8 +52,8 @@ window.Notesy.Screens = window.Notesy.Screens || {};
 
           <div class="seg-tabs cols-3">
             <button class="seg-tab ${tab === "wishlist" ? "active" : ""}" data-wtab="wishlist">Wishlist (${activeWishes.length})</button>
-            <button class="seg-tab ${tab === "budget" ? "active" : ""}" data-wtab="budget">Budget Rp1,5jt & Jars</button>
-            <button class="seg-tab ${tab === "bills" ? "active" : ""}" data-wtab="bills">No-Spend & Tagihan</button>
+            <button class="seg-tab ${tab === "budget" ? "active" : ""}" data-wtab="budget">Monthly Budget & Jars</button>
+            <button class="seg-tab ${tab === "bills" ? "active" : ""}" data-wtab="bills">No-Spend & Bills</button>
           </div>
 
           ${tab === "wishlist" ? `
@@ -493,7 +493,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                   </div>
                   <div class="field-group" style="margin-bottom:8px;">
                     <label class="field-label">Skill Baru yang Terbukti</label>
-                    <textarea class="mini-textarea" id="rv-y-skills" rows="2" placeholder="AI PM, RAG, Flutter, English...">${esc(rv.yearlyNotes.verifiedSkills)}</textarea>
+                    <textarea class="mini-textarea" id="rv-y-skills" rows="2" placeholder="Skills, tools, or languages you built this year...">${esc(rv.yearlyNotes.verifiedSkills)}</textarea>
                   </div>
                   <div class="field-group" style="margin-bottom:0;">
                     <label class="field-label">Dibawa ke 2028</label>
@@ -625,7 +625,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             <h3 style="font-size:18px;font-weight:700;margin-bottom:12px;">Tulis Surat untuk Masa Depan</h3>
             <form id="lt-form">
               <div class="field-group"><label class="field-label">Kepada</label><div class="field-input-wrap"><select id="lt-rec" style="width:100%;border:none;background:transparent;font-weight:600;color:var(--text-primary);"><option>Dear future me</option><option>The person I'm becoming</option><option>My younger self</option><option>Someone I love</option></select></div></div>
-              <div class="field-group"><label class="field-label">Judul Surat</label><div class="field-input-wrap"><input id="lt-title" placeholder="e.g. Setelah Lulus Semester VI" required /></div></div>
+              <div class="field-group"><label class="field-label">Judul Surat</label><div class="field-input-wrap"><input id="lt-title" placeholder="e.g. A Note for My Future Self" required /></div></div>
               <div class="field-group"><label class="field-label">Tanggal Buka</label><div class="field-input-wrap"><input id="lt-date" type="date" value="2027-06-30" required /></div></div>
               <div class="field-group"><label class="field-label">Isi Surat</label><textarea class="mini-textarea" id="lt-body" rows="4" placeholder="Tulis pesan hangatmu di sini..." required></textarea></div>
               <button type="submit" class="btn-primary">Segel & Simpan Amplop 💌</button>

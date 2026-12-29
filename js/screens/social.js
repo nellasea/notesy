@@ -229,13 +229,18 @@ window.Notesy.Screens.profile = () => {
               </div>
               <div>
                 <h1 style="font-family:var(--font-serif);font-size:32px;font-weight:400;line-height:1.05;">${state.user.name}</h1>
-                <p style="font-size:12.5px;opacity:0.9;">${state.user.email}</p>
+                <p style="font-size:12.5px;opacity:0.9;">${state.user.email || "Guest Workspace (Local)"}</p>
                 <span style="font-size:11px;opacity:0.8;">${state.user.bio}</span>
               </div>
             </div>
-            <button class="pill-btn" id="btn-logout" style="background:rgba(255,255,255,0.22);border-color:rgba(255,255,255,0.36);color:#fff;">
-              ${Icons.get("logout", 14)} Log out
-            </button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="pill-btn" id="btn-edit-profile" style="background:rgba(255,255,255,0.22);border-color:rgba(255,255,255,0.36);color:#fff;">
+                Edit Profile
+              </button>
+              <button class="pill-btn" id="btn-logout" style="background:rgba(255,255,255,0.22);border-color:rgba(255,255,255,0.36);color:#fff;">
+                ${Icons.get("logout", 14)} Log out
+              </button>
+            </div>
           </div>
         </div>
 
@@ -419,6 +424,37 @@ window.Notesy.Screens.profile = () => {
         };
         reader.readAsText(file);
       });
+      el.querySelector("#btn-edit-profile")?.addEventListener("click", () => {
+        const cur = Store.get().user;
+        app.openModal(`
+          <h3 style="font-size:17px;font-weight:800;margin-bottom:12px;">Edit Profile</h3>
+          <form id="prof-edit-form">
+            <div class="field-group">
+              <label class="field-label">Display Name</label>
+              <div class="field-input-wrap"><input id="pe-name" value="${(cur.name || "").replace(/"/g, "&quot;")}" placeholder="Your name" required /></div>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Short Bio</label>
+              <div class="field-input-wrap"><input id="pe-bio" value="${(cur.bio || "").replace(/"/g, "&quot;")}" placeholder="e.g. Student • Organizing study & daily habits" /></div>
+            </div>
+            <button type="submit" class="btn-primary">Save Profile</button>
+          </form>
+        `, (mEl) => {
+          mEl.querySelector("#prof-edit-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const nextName = mEl.querySelector("#pe-name").value.trim() || "Notesy User";
+            const nextBio = mEl.querySelector("#pe-bio").value.trim();
+            Store.update(s => {
+              s.user.name = nextName;
+              s.user.bio = nextBio;
+            });
+            app.closeModal();
+            app.toast("Profile updated!");
+            app.render(true);
+          });
+        });
+      });
+
       el.querySelector("#btn-onboarding").addEventListener("click", () => app.navigate("welcome"));
       el.querySelector("#btn-reset").addEventListener("click", () => {
         Store.reset();

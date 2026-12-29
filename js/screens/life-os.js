@@ -1,7 +1,7 @@
 /* 2027 Life OS Core Screens (Notion 2027 Life Dashboard + Video 1 + Video 2)
    1. Daily Check-in (3 Mood Modes, Energy/Mood, Top 3, Deadlines/Task Tracker 2027, Stickers & Close Day)
    2. Goals, 2027 Annual Roadmap & Vision Board
-   3. Academic Semester VI, Daily Learning Tracker, PM/AI Roadmap & Projects Portfolio */
+   3. Academic & Career Hub, Daily Learning Tracker, Skill Roadmap & Projects Portfolio */
 window.Notesy = window.Notesy || {};
 window.Notesy.Screens = window.Notesy.Screens || {};
 
@@ -27,9 +27,9 @@ window.Notesy.Screens = window.Notesy.Screens || {};
     const planPct = planList.length ? Math.round((planDone / planList.length) * 100) : 0;
 
     const modeMeta = {
-      good: { title: "Good Mood — Magang", badge: "14 Time Blocks", desc: "Energi stabil: jalankan ritme penuh 05.45–21.30 + 1 prioritas belajar.", emoji: "☀️" },
-      bad: { title: "Bad Mood / Low Energy", badge: "9 Core Survival", desc: "Energi rendah: cukup selesaikan 9 hal esensial tanpa rasa bersalah.", emoji: "🌧️" },
-      free: { title: "Free Condition — Tanpa Magang", badge: "12 Deep Work Blocks", desc: "Hari bebas: olahraga pagi, deep work Semester VI, AI PM & portfolio.", emoji: "🌿" }
+      good: { title: "Good Mood — Productive Day", badge: "Full Rhythm", desc: "Energi stabil: jalankan rutinitas penuh dengan fokus & istirahat seimbang.", emoji: "☀️" },
+      bad: { title: "Bad Mood / Low Energy", badge: "Core Survival", desc: "Energi rendah: cukup selesaikan hal-hal paling esensial tanpa rasa bersalah.", emoji: "🌧️" },
+      free: { title: "Free Day — Deep Work", badge: "Flexible Blocks", desc: "Hari bebas: olahraga pagi, deep work, belajar santai & waktu untuk diri sendiri.", emoji: "🌿" }
     };
     const activeMeta = modeMeta[mode];
 
@@ -709,7 +709,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             app.openModal(`
               <h3 style="font-size:18px;font-weight:700;margin-bottom:12px;">Tambah Kartu Vision Board</h3>
               <form id="vb-form">
-                <div class="field-group"><label class="field-label">Judul Impian</label><div class="field-input-wrap"><input id="vb-title" placeholder="e.g. Magang AI PM Pertama" required /></div></div>
+                <div class="field-group"><label class="field-label">Judul Impian</label><div class="field-input-wrap"><input id="vb-title" placeholder="e.g. Dream Career / Personal Milestone" required /></div></div>
                 <div class="field-group"><label class="field-label">Afirmasi / Caption</label><div class="field-input-wrap"><input id="vb-cap" placeholder="e.g. Belajar langsung dari tim produk hebat" required /></div></div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                   <div class="field-group"><label class="field-label">Folder</label><div class="field-input-wrap"><select id="vb-folder" style="width:100%;border:none;background:transparent;font-weight:600;color:var(--text-primary);"><option>Career</option><option>Academic</option><option>Money</option><option>Health</option><option>Travel</option><option>Personal</option></select></div></div>
@@ -779,7 +779,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
   };
 
   /* =========================================================================
-     3. ACADEMIC SEMESTER VI, DAILY LEARNING TRACKER, PM ROADMAP & PROJECTS
+     3. ACADEMIC & CAREER HUB, DAILY LEARNING TRACKER, SKILL ROADMAP & PROJECTS
      ========================================================================= */
   window.Notesy.Screens.career = () => {
     const { Icons, Store } = window.Notesy;
@@ -799,7 +799,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             <button class="icon-btn" id="cr-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
             <div class="sub-header-titles">
               <h1>Academic & Career Hub</h1>
-              <p>Semester VI (${totalSks} SKS) • Daily Learning • PM/AI Roadmap • Projects Portfolio</p>
+              <p>Courses (${totalSks} SKS) • Daily Learning • Skill Roadmap • Projects Portfolio</p>
             </div>
             <button class="pill-btn brand" id="cr-add-btn">
               ${Icons.get("plus", 14, 2.4)} ${tab === "projects" ? "Proyek" : "Log Belajar"}
@@ -807,9 +807,9 @@ window.Notesy.Screens = window.Notesy.Screens || {};
           </div>
 
           <div class="seg-tabs cols-4">
-            <button class="seg-tab ${tab === "semester" ? "active" : ""}" data-crtab="semester">Semester VI (${totalSks} SKS)</button>
+            <button class="seg-tab ${tab === "semester" ? "active" : ""}" data-crtab="semester">Courses (${totalSks} SKS)</button>
             <button class="seg-tab ${tab === "learning" ? "active" : ""}" data-crtab="learning">Daily Learning (${cr.learningLogs.length})</button>
-            <button class="seg-tab ${tab === "pm" ? "active" : ""}" data-crtab="pm">PM & AI Roadmap (${pmDone}/8)</button>
+            <button class="seg-tab ${tab === "pm" ? "active" : ""}" data-crtab="pm">Career Roadmap (${pmDone}/${cr.pmRoadmap.length})</button>
             <button class="seg-tab ${tab === "projects" ? "active" : ""}" data-crtab="projects">Portfolio (${cr.projects.length})</button>
           </div>
 
@@ -817,8 +817,8 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             <div class="bento-2col">
               <div class="card">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                  <strong style="font-size:15px;">Mata Kuliah Wajib Semester VI</strong>
-                  <span class="ws-tag" style="margin:0;">${cr.semesterCourses.length} MK · ${totalSks} SKS</span>
+                  <strong style="font-size:15px;">Current Semester Courses</strong>
+                  <span class="ws-tag" style="margin:0;">${cr.semesterCourses.length} Courses · ${totalSks} SKS</span>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:8px;">
                   ${cr.semesterCourses.map(c => `
@@ -839,7 +839,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
               <div style="display:flex;flex-direction:column;gap:14px;">
                 <div class="card">
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                    <strong style="font-size:15px;">Kerja Praktek (3 SKS) Checklist</strong>
+                    <strong style="font-size:15px;">Internship / Project Checklist</strong>
                     <span class="ws-tag" style="margin:0;">${kpDone}/${cr.kpChecklist.length}</span>
                   </div>
                   <div style="display:flex;flex-direction:column;gap:7px;">
@@ -853,8 +853,8 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                 </div>
 
                 <div class="card">
-                  <strong style="font-size:14.5px;display:block;margin-bottom:6px;">Opsi Mata Kuliah Pilihan (Cek saat KRS)</strong>
-                  <p style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Konfirmasi sesuai jadwal & fokus Applied AI / Software Engineering:</p>
+                  <strong style="font-size:14.5px;display:block;margin-bottom:6px;">Elective & Focus Topics</strong>
+                  <p style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Areas of interest you want to explore this term:</p>
                   <div style="display:flex;flex-wrap:wrap;gap:7px;">
                     ${cr.electives.map(elc => `<span class="ws-tag" style="margin:0;padding:5px 11px;font-size:11.5px;">${esc(elc)}</span>`).join("")}
                   </div>
@@ -863,7 +863,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             </div>
           ` : tab === "learning" ? `
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-              <span style="font-size:12.5px;color:var(--text-secondary);">Siklus Mingguan: Sen/Kam AI · Sel/Jum Flutter · Rab UI/UX · Sab Proyek · Min Review</span>
+              <span style="font-size:12.5px;color:var(--text-secondary);">Log your daily study sessions, skills, and mini outputs</span>
               <div style="display:flex;gap:6px;">
                 <button class="pill-btn ${cr.learningView === "list" ? "brand" : ""}" data-lview="list" style="font-size:11.5px;">List View</button>
                 <button class="pill-btn ${cr.learningView === "board" ? "brand" : ""}" data-lview="board" style="font-size:11.5px;">Board Status</button>
@@ -1085,7 +1085,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
               <form id="ll-form">
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                   <div class="field-group"><label class="field-label">Tanggal</label><div class="field-input-wrap"><input id="ll-date" type="date" value="2027-01-11" required /></div></div>
-                  <div class="field-group"><label class="field-label">Fokus</label><div class="field-input-wrap"><input id="ll-focus" placeholder="AI / Flutter / UI-UX" required /></div></div>
+                  <div class="field-group"><label class="field-label">Fokus</label><div class="field-input-wrap"><input id="ll-focus" placeholder="e.g. Study / Language / Project" required /></div></div>
                 </div>
                 <div class="field-group"><label class="field-label">Materi yang Dipelajari</label><div class="field-input-wrap"><input id="ll-topic" placeholder="e.g. Supervised vs Unsupervised Learning" required /></div></div>
                 <div class="field-group"><label class="field-label">Bukti / Output</label><div class="field-input-wrap"><input id="ll-out" placeholder="Ringkasan / mini project / repo" /></div></div>
