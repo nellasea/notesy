@@ -9,7 +9,7 @@ window.Notesy.Store = (() => {
     return {
       theme: "light", // "light" (Cherry Cream) | "dark" (Burgundy Velvet)
       mobilePreview: false,
-      loggedIn: true,
+      loggedIn: false,
       user: {
         name: "Notesy User",
         email: "",

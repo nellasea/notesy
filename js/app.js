@@ -12,7 +12,12 @@
   const toastRoot = document.getElementById("toast-container");
   const statusTime = document.getElementById("status-time");
 
-  let currentRoute = Store.get().loggedIn ? "home" : "welcome";
+  const AUTH_ROUTES = new Set(["login", "signup", "welcome"]);
+  function isAuthed() {
+    return Boolean(window.Notesy.Cloud?.getStatus().signedIn || Store.get().loggedIn);
+  }
+
+  let currentRoute = isAuthed() ? "home" : "signup";
   let currentParams = {};
   let assistantOpen = false;
   let drawerOpen = false;
@@ -588,8 +593,11 @@
       try { cleanupCurrent(); } catch (_) {}
       cleanupCurrent = null;
     }
+    if (!isAuthed() && !AUTH_ROUTES.has(currentRoute)) {
+      currentRoute = "signup";
+    }
     const prevScroll = viewport.scrollTop;
-    const factory = Screens[currentRoute] || Screens.home;
+    const factory = Screens[currentRoute] || Screens.signup;
     const view = factory(currentParams);
 
     viewport.innerHTML = view.html;
@@ -610,6 +618,12 @@
   }
 
   function navigate(route, params = {}, preserveScroll = false) {
+    if (!isAuthed() && !AUTH_ROUTES.has(route)) {
+      currentRoute = "signup";
+      currentParams = {};
+      render(false);
+      return;
+    }
     currentRoute = route;
     currentParams = params;
     render(preserveScroll);
@@ -649,9 +663,16 @@
       applyTheme();
       render(true);
     });
-    window.Notesy.Cloud.onStatusChange(() => {
-      if (currentRoute === "profile") render(true);
-      else renderSidebar(currentRoute, currentRoute === "login" || currentRoute === "signup" || currentRoute === "welcome");
+    window.Notesy.Cloud.onStatusChange((st) => {
+      if (st.signedIn && AUTH_ROUTES.has(currentRoute)) {
+        navigate("home");
+      } else if (!st.signedIn && !isAuthed() && !AUTH_ROUTES.has(currentRoute)) {
+        navigate("signup");
+      } else if (currentRoute === "profile") {
+        render(true);
+      } else {
+        renderSidebar(currentRoute, AUTH_ROUTES.has(currentRoute));
+      }
     });
     window.Notesy.Cloud.init();
   }

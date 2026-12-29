@@ -1,4 +1,4 @@
-/* Welcome, Login & Sign Up Screens — Powered by Supabase Auth + Local Demo Fallback */
+/* Auth Gate: Create Account & Sign In Screens — Powered by Supabase Auth */
 window.Notesy = window.Notesy || {};
 window.Notesy.Screens = window.Notesy.Screens || {};
 
@@ -31,80 +31,27 @@ function authRightShowcase(headline, sub) {
   `;
 }
 
-window.Notesy.Screens.welcome = () => {
-  const { Icons, Store } = window.Notesy;
-  const interests = [
-    { id: "Study & Exams", label: "I study & prep for exams", icon: "gradCap" },
-    { id: "Daily Habits", label: "I track water, sleep & habits", icon: "droplet" },
-    { id: "Personal Finance", label: "I track monthly budget", icon: "wallet" },
-    { id: "Journaling", label: "I write daily gratitude & notes", icon: "book" }
-  ];
-  const selected = Store.get().user.focusInterests || ["Study & Exams", "Daily Habits"];
-
-  return {
-    hideNav: true,
-    html: `
-      <div class="screen full-bleed">
-        <div class="auth-split">
-          <div class="auth-left">
-            <div style="max-width:410px;width:100%;margin:0 auto;">
-              <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
-                <div class="sb-logo">${Icons.logoMark(36)}</div>
-                <strong style="font-size:17px;font-weight:700;">Notesy</strong>
-              </div>
-              <h1 style="font-size:32px;font-weight:700;line-height:1.15;margin-bottom:8px;">${Store.get().user.name && Store.get().user.name !== "Notesy User" ? `Hello, ${Store.get().user.name.split(" ")[0]}` : "Welcome to Notesy"}</h1>
-              <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:18px;">Pick what matters most to you — Notesy syncs your workspace across laptop & phone via Supabase.</p>
-
-              <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:22px;">
-                ${interests.map(it => {
-                  const isOn = selected.includes(it.id);
-                  return `
-                    <button type="button" class="card" data-interest="${it.id}" style="padding:12px 14px;display:flex;align-items:center;gap:12px;border-color:${isOn ? "var(--rose-500)" : "var(--border-subtle)"};background:${isOn ? "var(--rose-50)" : "var(--bg-card)"};">
-                      <span style="width:34px;height:34px;border-radius:11px;background:var(--rose-100);color:var(--rose-600);display:grid;place-items:center;">${Icons.get(it.icon, 17)}</span>
-                      <strong style="font-size:13.5px;flex:1;text-align:left;">${it.label}</strong>
-                      <span class="check-box ${isOn ? "checked" : ""}">${Icons.get("check", 13, 2.8)}</span>
-                    </button>
-                  `;
-                }).join("")}
-              </div>
-
-              <button class="btn-primary" id="btn-get-started">
-                Enter My Workspace ${Icons.get("arrowRight", 17, 2.3)}
-              </button>
-              <div style="text-align:center;margin-top:14px;font-size:12.5px;color:var(--text-secondary);">
-                Want cloud sync across devices?
-                <button id="btn-go-login" style="color:var(--rose-500);font-weight:700;margin-left:4px;">Sign In / Create Account</button>
-              </div>
-            </div>
-          </div>
-          ${authRightShowcase("A planner that knows your rhythm.", "Course schedules, auto-filled timelines, water & sleep widgets, flashcards, and personal finance — backed by Supabase Cloud.")}
-        </div>
+function authBrandHeader(activeMode) {
+  const { Icons } = window.Notesy;
+  return `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
+      <div class="sb-logo">${Icons.logoMark(36)}</div>
+      <div>
+        <strong style="font-size:18px;font-weight:800;display:block;line-height:1.1;">Notesy</strong>
+        <span style="font-size:11px;color:var(--text-muted);font-weight:600;">Personal Planner & Student Workspace</span>
       </div>
-    `,
-    bind(el, app) {
-      el.querySelectorAll("[data-interest]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const id = btn.dataset.interest;
-          Store.update(s => {
-            const list = s.user.focusInterests || [];
-            s.user.focusInterests = list.includes(id) ? list.filter(x => x !== id) : [...list, id];
-          });
-          app.render(true);
-        });
-      });
-      el.querySelector("#btn-get-started").addEventListener("click", () => {
-        Store.update(s => { s.loggedIn = true; });
-        app.toast("Welcome to your Notesy workspace!");
-        app.navigate("home");
-      });
-      el.querySelector("#btn-go-login").addEventListener("click", () => app.navigate("login"));
-    }
-  };
-};
+    </div>
+    <div class="seg-tabs" style="margin-bottom:18px;">
+      <button type="button" class="seg-tab ${activeMode === "signup" ? "active" : ""}" id="auth-tab-signup">Create Account</button>
+      <button type="button" class="seg-tab ${activeMode === "login" ? "active" : ""}" id="auth-tab-login">Sign In</button>
+    </div>
+  `;
+}
+
+window.Notesy.Screens.welcome = () => window.Notesy.Screens.signup();
 
 window.Notesy.Screens.login = () => {
   const { Icons, Store, Cloud } = window.Notesy;
-  const user = Store.get().user;
   return {
     hideNav: true,
     html: `
@@ -112,9 +59,9 @@ window.Notesy.Screens.login = () => {
         <div class="auth-split">
           <div class="auth-left">
             <div style="max-width:390px;width:100%;margin:0 auto;">
-              <button class="icon-btn" id="btn-back-welcome" style="margin-bottom:18px;" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
-              <h1 style="font-size:30px;font-weight:700;margin-bottom:4px;">Welcome back</h1>
-              <p style="font-size:13px;color:var(--text-secondary);margin-bottom:20px;">Sign in to sync your Notesy workspace via Supabase Cloud.</p>
+              ${authBrandHeader("login")}
+              <h1 style="font-size:28px;font-weight:700;margin-bottom:4px;">Welcome back</h1>
+              <p style="font-size:13px;color:var(--text-secondary);margin-bottom:18px;">Sign in to open your Notesy workspace across laptop & phone.</p>
 
               <div id="login-msg" style="display:none;margin-bottom:14px;padding:10px 12px;border-radius:12px;background:var(--rose-100);color:var(--rose-600);font-size:12px;font-weight:600;"></div>
               <button type="button" class="btn-soft" id="btn-resend-confirm" style="display:none;margin-bottom:14px;font-size:12px;">
@@ -126,7 +73,7 @@ window.Notesy.Screens.login = () => {
                   <label class="field-label" for="login-email">Email Address</label>
                   <div class="field-input-wrap">
                     <span style="color:var(--rose-500)">${Icons.get("mail", 17)}</span>
-                    <input id="login-email" type="email" value="${user.email || ""}" placeholder="you@email.com" required />
+                    <input id="login-email" type="email" placeholder="you@email.com" required autocomplete="email" />
                   </div>
                 </div>
 
@@ -134,7 +81,7 @@ window.Notesy.Screens.login = () => {
                   <label class="field-label" for="login-pass">Password</label>
                   <div class="field-input-wrap">
                     <span style="color:var(--rose-500)">${Icons.get("lock", 17)}</span>
-                    <input id="login-pass" type="password" placeholder="Min. 6 characters" required minlength="6" />
+                    <input id="login-pass" type="password" placeholder="Min. 6 characters" required minlength="6" autocomplete="current-password" />
                     <button type="button" id="toggle-pass" style="color:var(--text-muted);" aria-label="Toggle Password">
                       ${Icons.get("eye", 17)}
                     </button>
@@ -145,16 +92,12 @@ window.Notesy.Screens.login = () => {
                   <button type="button" id="btn-forgot" style="font-size:12px;font-weight:700;color:var(--rose-500);">Forgot Password?</button>
                 </div>
 
-                <button type="submit" class="btn-primary" id="btn-login-submit">Sign In with Supabase</button>
+                <button type="submit" class="btn-primary" id="btn-login-submit">Sign In</button>
               </form>
 
-              <button type="button" class="btn-soft" id="btn-local-demo" style="margin-top:10px;background:var(--bg-subtle);color:var(--text-secondary);">
-                Continue Offline (Local Only)
-              </button>
-
               <div style="text-align:center;margin-top:16px;font-size:12.5px;color:var(--text-secondary);">
-                New to Notesy?
-                <button id="btn-go-signup" style="color:var(--rose-500);font-weight:700;margin-left:4px;">Create Cloud Account</button>
+                Belum punya akun?
+                <button type="button" id="btn-go-signup" style="color:var(--rose-500);font-weight:700;margin-left:4px;">Create Account</button>
               </div>
             </div>
           </div>
@@ -172,6 +115,9 @@ window.Notesy.Screens.login = () => {
         msgBox.textContent = txt;
       };
 
+      el.querySelector("#auth-tab-signup")?.addEventListener("click", () => app.navigate("signup"));
+      el.querySelector("#btn-go-signup")?.addEventListener("click", () => app.navigate("signup"));
+
       resendBtn?.addEventListener("click", async () => {
         const email = el.querySelector("#login-email").value.trim();
         if (!email) return showMsg("Masukkan alamat email terlebih dahulu.");
@@ -187,14 +133,6 @@ window.Notesy.Screens.login = () => {
           resendBtn.disabled = false;
           resendBtn.textContent = "Kirim Ulang Email Verifikasi";
         }
-      });
-
-      el.querySelector("#btn-back-welcome").addEventListener("click", () => app.navigate("home"));
-      el.querySelector("#btn-go-signup").addEventListener("click", () => app.navigate("signup"));
-      el.querySelector("#btn-local-demo").addEventListener("click", () => {
-        Store.update(s => { s.loggedIn = true; });
-        app.toast("Continuing in Local Mode");
-        app.navigate("home");
       });
 
       el.querySelector("#btn-forgot").addEventListener("click", async () => {
@@ -236,7 +174,7 @@ window.Notesy.Screens.login = () => {
             showMsg(msg);
           }
           btn.disabled = false;
-          btn.textContent = "Sign In with Supabase";
+          btn.textContent = "Sign In";
         }
       });
     }
@@ -244,7 +182,7 @@ window.Notesy.Screens.login = () => {
 };
 
 window.Notesy.Screens.signup = () => {
-  const { Icons, Store, Cloud } = window.Notesy;
+  const { Icons, Cloud } = window.Notesy;
   return {
     hideNav: true,
     html: `
@@ -252,9 +190,9 @@ window.Notesy.Screens.signup = () => {
         <div class="auth-split">
           <div class="auth-left">
             <div style="max-width:390px;width:100%;margin:0 auto;">
-              <button class="icon-btn" id="btn-back-login" style="margin-bottom:18px;" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
-              <h1 style="font-size:30px;font-weight:700;margin-bottom:4px;">Create cloud account</h1>
-              <p style="font-size:13px;color:var(--text-secondary);margin-bottom:18px;">Your Notesy data will be backed up safely in Supabase.</p>
+              ${authBrandHeader("signup")}
+              <h1 style="font-size:28px;font-weight:700;margin-bottom:4px;">Create your account</h1>
+              <p style="font-size:13px;color:var(--text-secondary);margin-bottom:18px;">Buat akun dulu untuk mulai pakai Notesy — semua data otomatis tersimpan di cloud.</p>
 
               <div id="su-msg" style="display:none;margin-bottom:14px;padding:10px 12px;border-radius:12px;background:var(--rose-100);color:var(--rose-600);font-size:12px;font-weight:600;"></div>
 
@@ -263,29 +201,32 @@ window.Notesy.Screens.signup = () => {
                   <label class="field-label" for="su-name">Full Name</label>
                   <div class="field-input-wrap">
                     <span style="color:var(--rose-500)">${Icons.get("user", 17)}</span>
-                    <input id="su-name" type="text" placeholder="Your full name" required />
+                    <input id="su-name" type="text" placeholder="Your full name" required autocomplete="name" />
                   </div>
                 </div>
                 <div class="field-group">
                   <label class="field-label" for="su-email">Email Address</label>
                   <div class="field-input-wrap">
                     <span style="color:var(--rose-500)">${Icons.get("mail", 17)}</span>
-                    <input id="su-email" type="email" placeholder="you@email.com" required />
+                    <input id="su-email" type="email" placeholder="you@email.com" required autocomplete="email" />
                   </div>
                 </div>
                 <div class="field-group">
                   <label class="field-label" for="su-pass">Password (min. 6 characters)</label>
                   <div class="field-input-wrap">
                     <span style="color:var(--rose-500)">${Icons.get("lock", 17)}</span>
-                    <input id="su-pass" type="password" placeholder="Create a strong password" minlength="6" required />
+                    <input id="su-pass" type="password" placeholder="Create a strong password" minlength="6" required autocomplete="new-password" />
+                    <button type="button" id="toggle-su-pass" style="color:var(--text-muted);" aria-label="Toggle Password">
+                      ${Icons.get("eye", 17)}
+                    </button>
                   </div>
                 </div>
                 <button type="submit" class="btn-primary" id="btn-su-submit" style="margin-top:6px;">Create Account</button>
               </form>
 
               <div style="text-align:center;margin-top:16px;font-size:12.5px;color:var(--text-secondary);">
-                Already have an account?
-                <button id="btn-to-login" style="color:var(--rose-500);font-weight:700;margin-left:4px;">Sign In</button>
+                Sudah punya akun?
+                <button type="button" id="btn-to-login" style="color:var(--rose-500);font-weight:700;margin-left:4px;">Sign In</button>
               </div>
             </div>
           </div>
@@ -302,14 +243,19 @@ window.Notesy.Screens.signup = () => {
         msgBox.textContent = txt;
       };
 
-      el.querySelector("#btn-back-login").addEventListener("click", () => app.navigate("login"));
-      el.querySelector("#btn-to-login").addEventListener("click", () => app.navigate("login"));
+      const suPass = el.querySelector("#su-pass");
+      el.querySelector("#toggle-su-pass")?.addEventListener("click", () => {
+        suPass.type = suPass.type === "password" ? "text" : "password";
+      });
+
+      el.querySelector("#auth-tab-login")?.addEventListener("click", () => app.navigate("login"));
+      el.querySelector("#btn-to-login")?.addEventListener("click", () => app.navigate("login"));
       el.querySelector("#signup-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         const btn = el.querySelector("#btn-su-submit");
         const fullName = el.querySelector("#su-name").value.trim() || "Notesy User";
         const email = el.querySelector("#su-email").value.trim();
-        const password = el.querySelector("#su-pass").value;
+        const password = suPass.value;
 
         btn.disabled = true;
         btn.textContent = "Creating account...";
@@ -322,7 +268,7 @@ window.Notesy.Screens.signup = () => {
             btn.disabled = false;
             btn.textContent = "Create Account";
           } else {
-            app.toast("☁️ Cloud account created & synced!");
+            app.toast("☁️ Account created! Welcome to Notesy.");
             app.navigate("home");
           }
         } catch (err) {

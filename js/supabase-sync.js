@@ -207,6 +207,7 @@ window.Notesy.Cloud = (() => {
       currentUser = data.session.user;
       await pullOrSeedWorkspace(currentUser);
     } else {
+      window.Notesy.Store.update(s => { s.loggedIn = false; }, { skipCloudPush: true });
       syncStatus = "local";
       notify();
     }

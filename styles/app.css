@@ -2450,7 +2450,10 @@ body.mobile-preview .notes-list {
   flex-direction: column;
   justify-content: center;
   padding: 36px;
-  color: #fff;
+  color: #7D1224;
+}
+[data-theme="dark"] .auth-right {
+  color: #FAF2E6;
 }
 .auth-preview-card {
   position: relative;
