@@ -202,172 +202,7 @@ window.Notesy.Screens.editor = (params = {}) => {
   };
 };
 
-/* 2. FRIENDS & CHATS */
-window.Notesy.Screens.friends = (params = {}) => {
-  const { Icons, Store } = window.Notesy;
-  const state = Store.get();
-  const mode = params.mode || "chats";
-
-  return {
-    activeTab: "friends",
-    html: `
-      <div class="screen">
-        <div class="sub-header">
-          <button class="icon-btn" id="fr-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
-          <div class="sub-header-titles">
-            <h1>Friends & Chats</h1>
-            <p>${state.chats.filter(c => c.online).length} study buddies online</p>
-          </div>
-        </div>
-
-        <div class="seg-tabs">
-          <button class="seg-tab ${mode === "chats" ? "active" : ""}" data-fmode="chats">All Chats</button>
-          <button class="seg-tab ${mode === "contacts" ? "active" : ""}" data-fmode="contacts">Contacts (${state.chats.length})</button>
-        </div>
-
-        ${mode === "chats" ? state.chats.map(ch => {
-          const last = ch.messages[ch.messages.length - 1];
-          const init = ch.name.slice(0, 2).toUpperCase();
-          return `
-            <button class="chat-row" data-chat="${ch.id}">
-              <div class="chat-av" style="background:${ch.color};">
-                ${init}
-                ${ch.online ? '<span class="online-dot"></span>' : ""}
-              </div>
-              <div class="chat-mid">
-                <h4>${ch.name}</h4>
-                <p class="${ch.id === "ch2" ? "typing" : ""}">${last ? last.text : ""}</p>
-              </div>
-              <div class="chat-right">
-                <span class="chat-time">${last ? last.time : ""}</span>
-                ${ch.unread ? `<span class="unread-pill">${ch.unread}</span>` : ""}
-              </div>
-            </button>
-          `;
-        }).join("") : state.chats.map(ch => `
-          <div class="chat-row" data-chat="${ch.id}" style="cursor:pointer;">
-            <div class="chat-av" style="background:${ch.color};">${ch.name.slice(0, 2).toUpperCase()}</div>
-            <div class="chat-mid">
-              <h4>${ch.name}</h4>
-              <p>${ch.phone}</p>
-            </div>
-            <span class="icon-btn accent" style="width:36px;height:36px;">${Icons.get("chat", 16)}</span>
-          </div>
-        `).join("")}
-      </div>
-    `,
-    bind(el, app) {
-      el.querySelector("#fr-back").addEventListener("click", () => app.navigate("home"));
-      el.querySelectorAll("[data-fmode]").forEach(btn => {
-        btn.addEventListener("click", () => app.navigate("friends", { mode: btn.dataset.fmode }, true));
-      });
-      el.querySelectorAll("[data-chat]").forEach(row => {
-        row.addEventListener("click", () => {
-          const id = row.dataset.chat;
-          Store.update(s => {
-            const c = s.chats.find(x => x.id === id);
-            if (c) c.unread = 0;
-          });
-          app.navigate("chatroom", { chatId: id });
-        });
-      });
-    }
-  };
-};
-
-/* 2B. CHAT ROOM */
-window.Notesy.Screens.chatroom = (params = {}) => {
-  const { Icons, Store } = window.Notesy;
-  const chat = Store.get().chats.find(c => c.id === params.chatId) || Store.get().chats[0];
-
-  return {
-    activeTab: "friends",
-    hideNav: true,
-    html: `
-      <div class="chat-room-wrap">
-        <div class="sub-header" style="margin-bottom:8px;">
-          <button class="icon-btn" id="cr-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
-          <div class="chat-av" style="width:38px;height:38px;font-size:13px;background:${chat.color};">
-            ${chat.name.slice(0, 2).toUpperCase()}
-          </div>
-          <div class="sub-header-titles">
-            <h1 style="font-size:17px;">${chat.name}</h1>
-            <p id="cr-status">${chat.online ? "Online now" : "Last seen recently"}</p>
-          </div>
-        </div>
-
-        <div class="chat-messages" id="cr-msgs">
-          ${chat.messages.map(m => `
-            <div class="bubble ${m.from}">
-              ${m.text}
-              <small>${m.time}</small>
-            </div>
-          `).join("")}
-        </div>
-
-        <form class="chat-composer" id="cr-form">
-          <input id="cr-input" placeholder="Message ${chat.name}..." autocomplete="off" />
-          <button type="submit" class="send-btn" aria-label="Send">${Icons.get("send", 16)}</button>
-        </form>
-      </div>
-    `,
-    bind(el, app) {
-      el.querySelector("#cr-back").addEventListener("click", () => app.navigate("friends"));
-      const msgsEl = el.querySelector("#cr-msgs");
-      msgsEl.scrollTop = msgsEl.scrollHeight;
-
-      const replies = [
-        "Sounds great! Let's meet right after Kalkulus class.",
-        "Awesome, I just hit Plan My Day in Notesy too!",
-        "Haha totally agree! See you at the campus library.",
-        "Nice! Let's review our Logika flashcards together tonight."
-      ];
-
-      el.querySelector("#cr-form").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const inp = el.querySelector("#cr-input");
-        const text = inp.value.trim();
-        if (!text) return;
-        const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
-        Store.update(s => {
-          const c = s.chats.find(x => x.id === chat.id);
-          if (c) c.messages.push({ from: "me", text, time: now });
-        });
-        inp.value = "";
-
-        const meBubble = document.createElement("div");
-        meBubble.className = "bubble me";
-        meBubble.innerHTML = `${text}<small>${now}</small>`;
-        msgsEl.appendChild(meBubble);
-        msgsEl.scrollTop = msgsEl.scrollHeight;
-
-        const st = el.querySelector("#cr-status");
-        st.textContent = "Typing...";
-        st.style.color = "var(--rose-500)";
-
-        setTimeout(() => {
-          const reply = replies[Math.floor(Math.random() * replies.length)];
-          Store.update(s => {
-            const c = s.chats.find(x => x.id === chat.id);
-            if (c) c.messages.push({ from: "them", text: reply, time: now });
-          });
-          if (document.body.contains(msgsEl)) {
-            st.textContent = "Online now";
-            st.style.color = "";
-            const thBubble = document.createElement("div");
-            thBubble.className = "bubble them";
-            thBubble.innerHTML = `${reply}<small>${now}</small>`;
-            msgsEl.appendChild(thBubble);
-            msgsEl.scrollTop = msgsEl.scrollHeight;
-          }
-        }, 850);
-      });
-    }
-  };
-};
-
-/* 3. ACCOUNT & PROFILE (Contoh 6 Account Banner + Planning Hours + Dual Theme Picker!) */
+/* 2. ACCOUNT & PROFILE (Contoh 6 Account Banner + Planning Hours + Dual Theme Picker!) */
 window.Notesy.Screens.profile = () => {
   const { Icons, Store } = window.Notesy;
   const state = Store.get();
@@ -461,7 +296,7 @@ window.Notesy.Screens.profile = () => {
               <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0 2px;">
                 <div>
                   <strong style="font-size:13px;display:block;">Focus Mode</strong>
-                  <span style="font-size:11.5px;color:var(--text-secondary);">Mute study chats during classes</span>
+                  <span style="font-size:11.5px;color:var(--text-secondary);">Silence distractions during study blocks</span>
                 </div>
                 <button class="toggle-switch ${state.preferences.focusMode ? "on" : ""}" data-pref="focusMode"><span class="knob"></span></button>
               </div>
@@ -473,7 +308,6 @@ window.Notesy.Screens.profile = () => {
                 ${Icons.get("upload", 16)} Import Backup Data (JSON)
                 <input id="inp-import-json" type="file" accept="application/json,.json" style="display:none;" />
               </label>
-              <button class="btn-soft" id="btn-contacts">${Icons.get("phone", 16)} Open Contacts Directory</button>
               <button class="btn-soft" id="btn-onboarding">${Icons.get("sparkle", 15)} Revisit Onboarding</button>
               <button class="btn-soft" id="btn-reset" style="background:var(--bg-subtle);color:var(--text-secondary);">
                 ${Icons.get("refresh", 15)} Reset Demo Data
@@ -539,7 +373,6 @@ window.Notesy.Screens.profile = () => {
         };
         reader.readAsText(file);
       });
-      el.querySelector("#btn-contacts").addEventListener("click", () => app.navigate("friends", { mode: "contacts" }));
       el.querySelector("#btn-onboarding").addEventListener("click", () => app.navigate("welcome"));
       el.querySelector("#btn-reset").addEventListener("click", () => {
         Store.reset();

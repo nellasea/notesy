@@ -86,7 +86,6 @@
     }
     sidebar.classList.remove("hidden");
     const state = Store.get();
-    const unreadTotal = state.chats.reduce((acc, c) => acc + (c.unread || 0), 0);
     const pendingTasks = state.tasks.filter(t => !t.done).length;
     const initials = state.user.name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
 
@@ -100,7 +99,6 @@
     const secondary = [
       { id: "journaling", label: "Journaling", icon: "book" },
       { id: "finance", label: "Finance", icon: "wallet" },
-      { id: "friends", label: "Chats", icon: "chat", badge: unreadTotal > 0 ? unreadTotal : "" },
       { id: "search", label: "Explore", icon: "search" }
     ];
     const activeDl = (state.deadlines || []).filter(d => !d.done).length;
@@ -196,7 +194,8 @@
       return;
     }
     navWrap.classList.remove("hidden");
-    const unreadTotal = Store.get().chats.reduce((acc, c) => acc + (c.unread || 0), 0);
+    const activeDl = (Store.get().deadlines || []).filter(d => !d.done).length;
+    const isLifeOsTab = ["checkin", "goals", "career", "wishlist", "review", "lifestyle"].includes(activeTab);
 
     navWrap.innerHTML = `
       <div class="nav-pill">
@@ -211,12 +210,12 @@
         <button class="nav-fab" data-nav="new-note" aria-label="New Note">
           ${Icons.get("plus", 22, 2.5)}
         </button>
-        <button class="nav-item ${activeTab === "friends" ? "active" : ""}" data-nav="friends">
+        <button class="nav-item ${isLifeOsTab ? "active" : ""}" data-nav="checkin">
           <span class="nav-badge">
-            ${Icons.get("chat", 19, activeTab === "friends" ? 2.2 : 1.9)}
-            ${unreadTotal > 0 ? '<span class="nav-dot"></span>' : ""}
+            ${Icons.get("compass", 19, isLifeOsTab ? 2.2 : 1.9)}
+            ${activeDl > 0 ? '<span class="nav-dot"></span>' : ""}
           </span>
-          <span>Chats</span>
+          <span>Check-in</span>
         </button>
         <button class="nav-item ${activeTab === "profile" ? "active" : ""}" data-nav="profile">
           ${Icons.get("user", 19, activeTab === "profile" ? 2.2 : 1.9)}

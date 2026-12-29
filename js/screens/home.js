@@ -652,8 +652,8 @@ window.Notesy.Screens.home = () => {
               <p style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Review 3 Kalkulus flashcards in Student Hub today.</p>
             </div>
             <div class="card" style="padding:12px;box-shadow:none;">
-              <strong style="font-size:13px;">Zafy sent a message</strong>
-              <p style="font-size:12px;color:var(--text-secondary);margin-top:2px;">"Which library will we visit today?"</p>
+              <strong style="font-size:13px;">Daily Check-in • 2027 Life OS</strong>
+              <p style="font-size:12px;color:var(--text-secondary);margin-top:2px;">${(state.deadlines || []).filter(d => !d.done).length} deadline aktif menunggu di Task Tracker 2027.</p>
             </div>
           </div>
         `);

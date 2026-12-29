@@ -183,49 +183,6 @@ window.Notesy.Store = (() => {
         }
       ],
 
-      /* Social Chats */
-      chats: [
-        {
-          id: "ch1", name: "Zafy", phone: "+62 1231-2244-556", online: true, unread: 2, color: "#e11d62",
-          messages: [
-            { from: "them", text: "Hey Nayla! Ready for our study session?", time: "9:42 AM" },
-            { from: "them", text: "Which library will we visit today?", time: "9:45 AM" }
-          ]
-        },
-        {
-          id: "ch2", name: "Informatics Group", phone: "5 members", online: true, unread: 3, color: "#6366f1",
-          messages: [
-            { from: "them", text: "Kiky: Guys, don't forget to push the prototype link!", time: "9:40 AM" },
-            { from: "me", text: "Already working on the Notesy redesign!", time: "9:44 AM" },
-            { from: "them", text: "Taliya: Looks super clean, can't wait to see it!", time: "9:46 AM" }
-          ]
-        },
-        {
-          id: "ch3", name: "Taliya", phone: "+62 1021-2244-518", online: true, unread: 1, color: "#f59e0b",
-          messages: [
-            { from: "them", text: "Don't forget, this afternoon we have Statistics class at 3 PM!", time: "11:42 AM" }
-          ]
-        },
-        {
-          id: "ch4", name: "Noel", phone: "+62 1251-2244-590", online: false, unread: 0, color: "#0ea5e9",
-          messages: [
-            { from: "them", text: "What about our agenda this week?", time: "Yesterday" }
-          ]
-        },
-        {
-          id: "ch5", name: "Vany", phone: "+62 1235-7244-539", online: true, unread: 0, color: "#10b981",
-          messages: [
-            { from: "them", text: "I finished the Kalkulus assignment last week!", time: "Yesterday" }
-          ]
-        },
-        {
-          id: "ch6", name: "Pira", phone: "+62 1241-2244-556", online: false, unread: 0, color: "#ec4899",
-          messages: [
-            { from: "them", text: "Holiday together plan looks awesome!", time: "Mon" }
-          ]
-        }
-      ],
-
       /* Ask Notesy Assistant Messages (Contoh 6) */
       assistantMessages: [
         {
