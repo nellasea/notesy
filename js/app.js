@@ -57,9 +57,11 @@
     if (modeLbl) modeLbl.textContent = isMobile ? "Desktop App" : "Mobile Frame";
   }
 
-  // Register Service Worker for offline PWA support
+  // Register Service Worker for offline PWA support & auto-check updates
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker.register("./sw.js").then(reg => {
+      reg.update().catch(() => {});
+    }).catch(() => {});
   }
 
   function toggleTheme() {

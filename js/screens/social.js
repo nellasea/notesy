@@ -34,12 +34,12 @@ window.Notesy.Screens.editor = (params = {}) => {
       <div class="screen">
         <div class="sub-header">
           <button class="icon-btn" id="ed-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
-          <div class="sub-header-titles">
+          <div class="sub-header-titles" style="min-width:0;">
             <h1>Notes</h1>
-            <p id="ed-status">Saved automatically • ${state.notes.length} pages</p>
+            <p id="ed-status" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Saved automatically • ${state.notes.length} pages</p>
           </div>
-          <button class="pill-btn brand" id="ed-new-btn">${Icons.get("plus", 14, 2.4)} New</button>
-          <button class="icon-btn" id="ed-delete" aria-label="Delete Note" style="color:var(--rose-500);">
+          <button class="pill-btn brand" id="ed-new-btn" style="flex-shrink:0;white-space:nowrap;">${Icons.get("plus", 14, 2.4)} New</button>
+          <button class="icon-btn" id="ed-delete" aria-label="Delete Note" style="color:var(--rose-500);flex-shrink:0;">
             ${Icons.get("trash", 17)}
           </button>
         </div>
@@ -49,23 +49,23 @@ window.Notesy.Screens.editor = (params = {}) => {
           ${tags.map(tg => `<button class="chip ${filter === tg ? "active" : ""}" data-nfilter="${tg}">${tg}</button>`).join("")}
         </div>
 
-        <div class="bento-2col">
+        <div class="notes-layout">
           <!-- Note List -->
-          <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="notes-list">
             ${visibleNotes.map(n => `
-              <button class="card" data-pick-note="${n.id}" style="padding:13px 15px;text-align:left;border-color:${n.id === note.id ? "var(--rose-500)" : "var(--border-subtle)"};">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-                  <strong style="font-size:14px;">${n.title || "Untitled Note"}</strong>
-                  <span class="ws-tag" style="margin:0;">${n.tag}</span>
+              <button type="button" class="card note-list-card ${n.id === note.id ? "active" : ""}" data-pick-note="${n.id}">
+                <div class="note-list-head">
+                  <strong class="note-list-title">${n.title || "Untitled Note"}</strong>
+                  <span class="ws-tag" style="margin:0;flex-shrink:0;">${n.tag}</span>
                 </div>
-                <p style="font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${n.body || "Start typing..."}</p>
-                <span style="font-size:10.5px;color:var(--text-muted);display:block;margin-top:4px;">${n.checklist.filter(i => i.done).length}/${n.checklist.length} done • ${n.updated}</span>
+                <p class="note-list-preview">${n.body || "Start typing..."}</p>
+                <span class="note-list-meta">${n.checklist.filter(i => i.done).length}/${n.checklist.length} done • ${n.updated}</span>
               </button>
             `).join("")}
           </div>
 
           <!-- Active Editor Surface -->
-          <div class="card">
+          <div class="card note-editor-card">
             <div class="chip-scroll" id="ed-tags" style="margin-bottom:6px;">
               ${noteTags.map(tg => `<button class="chip ${note.tag === tg ? "active" : ""}" data-tag="${tg}" style="padding:5px 11px;font-size:11px;">${tg}</button>`).join("")}
             </div>
