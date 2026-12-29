@@ -1,0 +1,1425 @@
+/* Core Workspaces: Schedule & Focus, Student Hub (Contoh 6), Habits & Wellness (Contoh 1), Journaling, Finance */
+window.Notesy = window.Notesy || {};
+window.Notesy.Screens = window.Notesy.Screens || {};
+
+/* 1. SCHEDULE & FOCUS TIMER (Contoh 6 "Your Day" + Pomodoro) */
+window.Notesy.Screens.schedule = () => {
+  const { Icons, Store } = window.Notesy;
+  const state = Store.get();
+  const days = ["Sun 26", "Mon 27", "Tue 28", "Wed 29", "Thu 30", "Fri 31"];
+  const activeDay = state.selectedScheduleDay;
+  const dayCourses = state.courses.filter(c => c.day === activeDay);
+  const timeline = Store.getTimelineItems(activeDay);
+  const unplanned = state.tasks.filter(t => !t.done && (t.plannedHour === null || t.plannedHour === undefined));
+
+  const pom = state.pomodoro;
+  const mins = String(Math.floor(pom.remainingSec / 60)).padStart(2, "0");
+  const secs = String(pom.remainingSec % 60).padStart(2, "0");
+
+  const dayCourseItems = dayCourses
+    .slice()
+    .sort((a, b) => (a.startHour || 9) - (b.startHour || 9));
+  const doneCoursesCount = dayCourseItems.filter(c => c.done).length;
+
+  const taskItems = state.tasks
+    .slice()
+    .sort((a, b) => {
+      const ha = a.plannedHour ?? 99;
+      const hb = b.plannedHour ?? 99;
+      return ha - hb;
+    });
+  const doneTasksCount = taskItems.filter(t => t.done).length;
+  const totalDayItems = dayCourseItems.length + taskItems.length;
+  const doneDayItems = doneCoursesCount + doneTasksCount;
+  const dayPct = totalDayItems ? Math.round((doneDayItems / totalDayItems) * 100) : 0;
+  const nextUpItem = timeline.find(i => !i.done);
+  const courseTones = ["tone-raspberry", "tone-pearl", "tone-burgundy", "tone-grapefruit", "tone-powdery"];
+  const taskTones = ["tone-vanilla", "tone-powdery", "tone-grapefruit", "tone-pearl", "tone-raspberry", "tone-burgundy"];
+  function pickCourseTone(c, idx) {
+    const k = (c.title || "").toLowerCase();
+    if (k.includes("kalkulus")) return "tone-raspberry";
+    if (k.includes("logika")) return "tone-pearl";
+    if (k.includes("statistics")) return "tone-burgundy";
+    return courseTones[idx % courseTones.length];
+  }
+  function pickTaskTone(t, idx) {
+    const k = (t.text || "").toLowerCase();
+    if (k.includes("yoga")) return "tone-powdery";
+    if (k.includes("grocery") || k.includes("meal")) return "tone-grapefruit";
+    if (k.includes("kalkulus")) return "tone-vanilla";
+    if (k.includes("logika")) return "tone-pearl";
+    return taskTones[idx % taskTones.length];
+  }
+
+  return {
+    activeTab: "schedule",
+    html: `
+      <div class="screen">
+        <div class="sub-header">
+          <button class="icon-btn" id="sch-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
+          <div class="sub-header-titles">
+            <h1>Schedule & Focus</h1>
+            <p>${activeDay} • Auto-planned timeline & Pomodoro</p>
+          </div>
+          <button class="pill-btn brand" id="sch-plan-btn">${Icons.get("sparkle", 13)} Plan my day</button>
+          <button class="icon-btn accent" id="sch-add" aria-label="Add">${Icons.get("plus", 19, 2.3)}</button>
+        </div>
+
+        <div class="day-strip">
+          ${days.map(d => {
+            const [wd, num] = d.split(" ");
+            return `
+              <button class="day-pill ${activeDay === d ? "active" : ""}" data-day="${d}">
+                <span>${wd}</span><strong>${num}</strong>
+              </button>
+            `;
+          }).join("")}
+        </div>
+
+        <div class="bento-2col" style="margin-bottom:18px;">
+          <!-- Focus Timer Card (Warm Vanilla Cream with Interactive Sessions!) -->
+          <div class="card focus-timer-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="focus-clock-icon">${Icons.get("clock", 16)}</span>
+                <strong style="font-size:15px;">Focus Timer</strong>
+              </div>
+              <button type="button" class="focus-session-btn" id="pom-sessions-btn" title="Click to log or edit focus sessions">
+                <span>${pom.sessionsDone} of ${pom.sessionsGoal} sessions</span>
+                <span class="focus-session-plus">+</span>
+              </button>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+              <div>
+                <div class="mono-big" id="pom-display" style="font-size:38px;">${mins}:${secs}</div>
+                <span class="focus-sub-text">${pom.durationMin}m sprint • ${pom.totalFocusMin}m focused today</span>
+              </div>
+              <div style="display:flex;gap:7px;align-items:center;">
+                <button class="pill-btn brand" id="pom-toggle">
+                  ${Icons.get(pom.running ? "pause" : "play", 13)} ${pom.running ? "Pause" : "Start"}
+                </button>
+                <button class="pill-btn focus-reset-btn" id="pom-complete" title="Complete & log this focus session">
+                  ${Icons.get("check", 13, 2.5)} Done
+                </button>
+                <button class="pill-btn focus-reset-btn" id="pom-reset">Reset</button>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:6px;margin-top:12px;">
+              ${[15, 25, 45].map(m => `
+                <button class="focus-dur-chip ${pom.durationMin === m ? "active" : ""}" data-pom-min="${m}">${m} min</button>
+              `).join("")}
+            </div>
+          </div>
+
+          <!-- Live Day Progress Card (Larger, Bold & Balanced!) -->
+          <div class="card" style="display:flex;align-items:center;gap:22px;padding:22px 26px;">
+            <svg width="112" height="112" viewBox="0 0 100 100" style="flex-shrink:0;">
+              <circle cx="50" cy="50" r="41" stroke="var(--border-strong)" stroke-width="8.5" fill="none" />
+              <circle cx="50" cy="50" r="41" stroke="var(--rose-600)" stroke-width="8.5" fill="none"
+                stroke-linecap="round" stroke-dasharray="${(2 * Math.PI * 41).toFixed(1)}" stroke-dashoffset="${((2 * Math.PI * 41) - (dayPct / 100) * (2 * Math.PI * 41)).toFixed(1)}"
+                transform="rotate(-90 50 50)" />
+              <text x="50" y="57" text-anchor="middle" font-family="Poppins, sans-serif" font-size="21" font-weight="700" fill="currentColor">${dayPct}%</text>
+            </svg>
+            <div style="min-width:0;flex:1;">
+              <span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:var(--text-secondary);display:block;margin-bottom:3px;">Today's Progress</span>
+              <strong style="font-size:26px;font-weight:700;display:block;line-height:1.15;margin-bottom:6px;">${doneDayItems} of ${totalDayItems} Done</strong>
+              <span style="font-size:13.5px;color:var(--text-secondary);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                ${nextUpItem ? `Up next: ${nextUpItem.timeLabel} · ${nextUpItem.title}` : "All classes & tasks completed! ✨"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Separated: Course Schedule (left) & Tasks & Me Time (right) -->
+        <div class="wellness-row" style="align-items:start;">
+          <!-- COURSE SCHEDULE -->
+          <div>
+            <div class="section-row" style="margin-top:4px;">
+              <h2>Course Schedule (${dayCourseItems.length})</h2>
+              <span class="section-link">${doneCoursesCount}/${dayCourseItems.length} done</span>
+            </div>
+
+            ${dayCourseItems.length ? dayCourseItems.map((c, idx) => `
+              <div class="course-card ${pickCourseTone(c, idx)} ${c.done ? "is-done" : ""}" data-sch-item="${c.id}" data-sch-kind="course" style="cursor:pointer;">
+                <span class="check-box ${c.done ? "checked" : ""}">${Icons.get("check", 13, 2.8)}</span>
+                <div class="course-info">
+                  <h4 style="${c.done ? "text-decoration:line-through;opacity:0.75;" : ""}">${c.title}</h4>
+                  <p>${c.room}</p>
+                </div>
+                <span class="time-badge">${Store.formatHour(c.startHour || 9)}</span>
+              </div>
+            `).join("") : `
+              <div class="card" style="text-align:center;padding:22px;">
+                <strong style="font-size:14px;display:block;margin-bottom:3px;">No classes on ${activeDay}</strong>
+                <p style="font-size:12px;color:var(--text-secondary);">Tap + above to add a course.</p>
+              </div>
+            `}
+          </div>
+
+          <!-- TASKS & ME TIME -->
+          <div>
+            <div class="section-row" style="margin-top:4px;">
+              <h2>Tasks & Me Time (${taskItems.length})</h2>
+              <span class="section-link">${doneTasksCount}/${taskItems.length} done</span>
+            </div>
+
+            ${taskItems.length ? taskItems.map((t, idx) => `
+              <div class="course-card ${pickTaskTone(t, idx)} ${t.done ? "is-done" : ""}" data-sch-item="${t.id}" data-sch-kind="task" style="cursor:pointer;">
+                <span class="check-box ${t.done ? "checked" : ""}">${Icons.get("check", 13, 2.8)}</span>
+                <div class="course-info">
+                  <h4 style="${t.done ? "text-decoration:line-through;opacity:0.75;" : ""}">${t.text}</h4>
+                  <p>${t.category}</p>
+                </div>
+                <span class="time-badge">${t.plannedHour !== null && t.plannedHour !== undefined ? Store.formatHour(t.plannedHour) : "To Plan"}</span>
+              </div>
+            `).join("") : `
+              <div class="card" style="text-align:center;padding:22px;">
+                <strong style="font-size:14px;display:block;margin-bottom:3px;">All caught up!</strong>
+                <p style="font-size:12px;color:var(--text-secondary);">Tap + above to add a new task.</p>
+              </div>
+            `}
+          </div>
+        </div>
+      </div>
+    `,
+    bind(el, app) {
+      el.querySelector("#sch-back").addEventListener("click", () => app.navigate("home"));
+      el.querySelector("#sch-plan-btn").addEventListener("click", () => {
+        const count = Store.planMyDay();
+        app.toast(count > 0 ? `✨ Auto-planned ${count} tasks into free gaps!` : "All pending tasks are already scheduled!");
+        app.render(true);
+      });
+
+      el.querySelectorAll(".day-pill").forEach(p => {
+        p.addEventListener("click", () => {
+          Store.update(s => { s.selectedScheduleDay = p.dataset.day; });
+          app.render(true);
+        });
+      });
+
+      // Pomodoro controls
+      el.querySelector("#pom-toggle").addEventListener("click", () => app.togglePomodoro());
+      el.querySelector("#pom-complete").addEventListener("click", () => {
+        Store.update(s => {
+          s.pomodoro.running = false;
+          s.pomodoro.sessionsDone += 1;
+          s.pomodoro.totalFocusMin += s.pomodoro.durationMin;
+          s.pomodoro.remainingSec = s.pomodoro.durationMin * 60;
+        });
+        const p = Store.get().pomodoro;
+        app.toast(`🎉 Session ${p.sessionsDone}/${p.sessionsGoal} logged (+${p.durationMin}m)!`);
+        app.render(true);
+      });
+      el.querySelector("#pom-sessions-btn").addEventListener("click", () => {
+        const p = Store.get().pomodoro;
+        app.openModal(`
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+            <div>
+              <h3 style="font-size:18px;font-weight:700;">Focus Sessions</h3>
+              <p style="font-size:12px;color:var(--text-secondary);">Log completed sprints or adjust daily goal</p>
+            </div>
+            <button type="button" class="icon-btn" id="ps-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+          </div>
+          <div class="card" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;box-shadow:none;">
+            <button type="button" class="pill-btn" id="ps-dec" style="width:42px;height:42px;font-size:18px;">−</button>
+            <div style="text-align:center;">
+              <strong id="ps-count" style="font-size:26px;font-variant-numeric:tabular-nums;">${p.sessionsDone} / ${p.sessionsGoal}</strong>
+              <span style="display:block;font-size:11.5px;color:var(--text-secondary);">sessions completed today</span>
+            </div>
+            <button type="button" class="pill-btn brand" id="ps-inc" style="width:42px;height:42px;font-size:18px;">+</button>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Daily Session Goal</label>
+            <div class="modal-time-row" style="grid-template-columns:repeat(4,1fr);">
+              ${[4, 6, 8, 10].map(g => `
+                <button type="button" class="modal-time-pill ${p.sessionsGoal === g ? "active" : ""}" data-ps-goal="${g}">${g}</button>
+              `).join("")}
+            </div>
+          </div>
+          <button type="button" class="btn-primary" id="ps-done-btn" style="margin-top:6px;">Done</button>
+        `, (mEl) => {
+          const refreshCount = () => {
+            const cur = Store.get().pomodoro;
+            mEl.querySelector("#ps-count").textContent = `${cur.sessionsDone} / ${cur.sessionsGoal}`;
+          };
+          mEl.querySelector("#ps-close")?.addEventListener("click", () => { app.closeModal(); app.render(true); });
+          mEl.querySelector("#ps-done-btn")?.addEventListener("click", () => { app.closeModal(); app.render(true); });
+          mEl.querySelector("#ps-inc")?.addEventListener("click", () => {
+            Store.update(s => {
+              s.pomodoro.sessionsDone += 1;
+              s.pomodoro.totalFocusMin += s.pomodoro.durationMin;
+            });
+            refreshCount();
+          });
+          mEl.querySelector("#ps-dec")?.addEventListener("click", () => {
+            Store.update(s => {
+              if (s.pomodoro.sessionsDone > 0) {
+                s.pomodoro.sessionsDone -= 1;
+                s.pomodoro.totalFocusMin = Math.max(0, s.pomodoro.totalFocusMin - s.pomodoro.durationMin);
+              }
+            });
+            refreshCount();
+          });
+          mEl.querySelectorAll("[data-ps-goal]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const goal = Number(btn.dataset.psGoal);
+              Store.update(s => { s.pomodoro.sessionsGoal = goal; });
+              mEl.querySelectorAll("[data-ps-goal]").forEach(b => b.classList.remove("active"));
+              btn.classList.add("active");
+              refreshCount();
+            });
+          });
+        });
+      });
+      el.querySelector("#pom-reset").addEventListener("click", () => {
+        Store.update(s => {
+          s.pomodoro.running = false;
+          s.pomodoro.remainingSec = s.pomodoro.durationMin * 60;
+        });
+        app.render(true);
+      });
+      el.querySelectorAll("[data-pom-min]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const m = Number(btn.dataset.pomMin);
+          Store.update(s => {
+            s.pomodoro.running = false;
+            s.pomodoro.durationMin = m;
+            s.pomodoro.remainingSec = m * 60;
+          });
+          app.render(true);
+        });
+      });
+
+      el.querySelectorAll(".task-row").forEach(row => {
+        row.addEventListener("click", () => {
+          Store.update(s => {
+            const item = s.tasks.find(t => t.id === row.dataset.task);
+            if (item) item.done = !item.done;
+          });
+          app.render(true);
+        });
+      });
+
+      el.querySelectorAll("[data-sch-item]").forEach(row => {
+        row.addEventListener("click", () => {
+          Store.update(s => {
+            if (row.dataset.schKind === "course") {
+              const c = s.courses.find(x => x.id === row.dataset.schItem);
+              if (c) c.done = !c.done;
+            } else {
+              const t = s.tasks.find(x => x.id === row.dataset.schItem);
+              if (t) t.done = !t.done;
+            }
+          });
+          app.render(true);
+        });
+      });
+
+      el.querySelector("#sch-add").addEventListener("click", () => {
+        const categories = [
+          { val: "Study", label: "Study Task" },
+          { val: "Me Time", label: "Me Time" },
+          { val: "Personal", label: "Personal" },
+          { val: "Class", label: `Course (${activeDay})` }
+        ];
+        const quickHours = [
+          { val: "", label: "Auto" },
+          { val: "9", label: "09:00" },
+          { val: "11", label: "11:00" },
+          { val: "14", label: "14:00" },
+          { val: "16", label: "16:00" },
+          { val: "19", label: "19:00" }
+        ];
+        app.openModal(`
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+            <div>
+              <h3 style="font-size:18px;font-weight:700;line-height:1.2;">Add to Schedule</h3>
+              <p style="font-size:12px;color:var(--text-secondary);">${activeDay} • Pick a type and time</p>
+            </div>
+            <button type="button" class="icon-btn" id="nt-close" style="width:34px;height:34px;" aria-label="Close">${Icons.get("close", 16)}</button>
+          </div>
+          <form id="modal-task-form">
+            <div class="field-group">
+              <label class="field-label">Category</label>
+              <div class="modal-pill-grid" id="nt-cat-grid">
+                ${categories.map((c, idx) => `
+                  <button type="button" class="modal-pick-pill ${idx === 0 ? "active" : ""}" data-cat-val="${c.val}">${c.label}</button>
+                `).join("")}
+              </div>
+              <input type="hidden" id="nt-cat" value="Study" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="nt-title">Title</label>
+              <div class="field-input-wrap">
+                <input id="nt-title" placeholder="e.g. Study Linear Algebra" autocomplete="off" required />
+              </div>
+            </div>
+
+            <div class="field-group" id="nt-room-group" style="display:none;">
+              <label class="field-label" for="nt-room">Room & Topic</label>
+              <div class="field-input-wrap">
+                <input id="nt-room" placeholder="e.g. Room B-204 • Chapter 3" autocomplete="off" />
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">Time Slot</label>
+              <div class="modal-time-row" id="nt-time-row">
+                ${quickHours.map((h, idx) => `
+                  <button type="button" class="modal-time-pill ${idx === 0 ? "active" : ""}" data-hr-val="${h.val}">${h.label}</button>
+                `).join("")}
+              </div>
+              <input type="hidden" id="nt-hour" value="" />
+            </div>
+
+            <button type="submit" class="btn-primary" style="margin-top:6px;">Save to Schedule</button>
+          </form>
+        `, (mEl) => {
+          const catInp = mEl.querySelector("#nt-cat");
+          const hourInp = mEl.querySelector("#nt-hour");
+          const roomGrp = mEl.querySelector("#nt-room-group");
+          const titleInp = mEl.querySelector("#nt-title");
+
+          mEl.querySelector("#nt-close")?.addEventListener("click", () => app.closeModal());
+
+          mEl.querySelectorAll("[data-cat-val]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              mEl.querySelectorAll("[data-cat-val]").forEach(b => b.classList.remove("active"));
+              btn.classList.add("active");
+              catInp.value = btn.dataset.catVal;
+              const isClass = catInp.value === "Class";
+              roomGrp.style.display = isClass ? "block" : "none";
+              titleInp.placeholder = isClass ? "e.g. Linear Algebra" : "e.g. Finish Statistics quiz";
+            });
+          });
+
+          mEl.querySelectorAll("[data-hr-val]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              mEl.querySelectorAll("[data-hr-val]").forEach(b => b.classList.remove("active"));
+              btn.classList.add("active");
+              hourInp.value = btn.dataset.hrVal;
+            });
+          });
+
+          titleInp?.focus();
+
+          mEl.querySelector("#modal-task-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const title = titleInp.value.trim();
+            const cat = catInp.value;
+            const roomVal = mEl.querySelector("#nt-room").value.trim() || "Campus Room • Lecture";
+            const hrRaw = hourInp.value;
+            const hr = hrRaw ? Number(hrRaw) : null;
+            if (!title) return;
+            Store.update(s => {
+              if (cat === "Class") {
+                const startH = hr ?? 14;
+                s.courses.push({
+                  id: "c" + Date.now(), day: activeDay, title,
+                  room: roomVal, startHour: startH, duration: 1.5,
+                  time: Store.formatHour(startH), color: "#BF2B54", done: false
+                });
+              } else {
+                s.tasks.unshift({
+                  id: "t" + Date.now(), text: title, category: cat,
+                  duration: 1, done: false, plannedHour: hr, color: "#DA6C81"
+                });
+              }
+            });
+            if (cat !== "Class" && hr === null) Store.planMyDay();
+            app.closeModal();
+            app.toast("Added to Schedule!");
+            app.render(true);
+          });
+        });
+      });
+    }
+  };
+};
+
+/* 2. STUDENT HUB (Contoh 6: Flashcards Flip Deck + "What you need" Grade Calculator!) */
+window.Notesy.Screens.study = (params = {}) => {
+  const { Icons, Store } = window.Notesy;
+  const state = Store.get();
+  const study = state.study;
+  const subjects = ["Kalkulus", "Logika", "Statistics"];
+  const activeSub = study.activeSubject || "Kalkulus";
+  const deck = study.flashcards.filter(c => c.subject === activeSub);
+  const cardIdx = Math.min(params.cardIdx || 0, Math.max(0, deck.length - 1));
+  const currentCard = deck[cardIdx];
+  const masteredCount = deck.filter(c => c.mastered).length;
+  const isDark = state.theme === "dark";
+
+  return {
+    activeTab: "study",
+    html: `
+      <div class="screen">
+        <div class="sub-header">
+          <button class="icon-btn" id="st-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
+          <div class="sub-header-titles">
+            <h1>Student Hub</h1>
+            <p>Flashcards, auto-import PDF/PNG & grade calculator</p>
+          </div>
+          <button class="pill-btn brand" id="st-import-file">${Icons.get("upload", 14, 2.2)} Import File</button>
+          <button class="icon-btn accent" id="st-add-card" aria-label="Add Flashcard Manually">${Icons.get("plus", 19, 2.3)}</button>
+        </div>
+
+        <!-- Illustrated Exam Countdown Strip -->
+        <div class="day-hero" style="min-height:142px;padding:18px 22px;margin-bottom:16px;">
+          ${Icons.heroLandscape(isDark)}
+          <div class="hero-overlay"></div>
+          <div class="hero-top">
+            <div>
+              <div class="hero-date-pill">${Icons.get("gradCap", 12)} SEMESTER 4 • INFORMATICS</div>
+              <h2 style="font-family:var(--font-serif);font-size:34px;font-weight:400;line-height:1.05;">${study.examDaysLeft} days until ${study.examTitle}</h2>
+              <p class="hero-sub">${masteredCount} of ${deck.length} ${activeSub} cards mastered</p>
+            </div>
+            <div class="chip-scroll" style="max-width:290px;">
+              ${subjects.map(sub => `
+                <button class="chip ${activeSub === sub ? "active" : ""}" data-sub="${sub}">${sub}</button>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+
+        <!-- 3D FLIP FLASHCARD DECK (Supports Manual + PDF/PNG/TXT Auto-Import!) -->
+        <div class="card" style="margin-bottom:18px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:15px;">${activeSub} Flashcards</strong>
+              <p style="font-size:12px;color:var(--text-secondary);">Tap to flip — or import slides/PDF to auto-generate cards</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button class="pill-btn" id="st-import-inline" style="padding:5px 11px;font-size:11px;">${Icons.get("upload", 12)} PDF / PNG / TXT</button>
+              <span class="ws-tag" style="margin:0;">Card ${deck.length ? cardIdx + 1 : 0} / ${deck.length}</span>
+            </div>
+          </div>
+
+          ${currentCard ? `
+            <div class="flashcard-stage">
+              <div class="flashcard-inner ${currentCard.image ? "has-img" : ""}" id="fc-flip">
+                <div class="flashcard-face flashcard-front">
+                  <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;opacity:0.78;">
+                    <span>QUESTION • ${currentCard.subject.toUpperCase()}</span>
+                    <span>${currentCard.mastered ? "✓ Mastered" : "Reviewing"}</span>
+                  </div>
+                  ${currentCard.image ? `<img src="${currentCard.image}" alt="Study slide" class="fc-slide-img" />` : ""}
+                  <h3>${currentCard.q}</h3>
+                  <span style="font-size:11.5px;font-weight:600;opacity:0.78;">Tap card to reveal answer ↻</span>
+                </div>
+                <div class="flashcard-face flashcard-back">
+                  <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;opacity:0.85;">
+                    <span>ANSWER</span>
+                    <button type="button" id="fc-del-card" style="color:inherit;opacity:0.8;font-size:11px;font-weight:600;">Delete</button>
+                  </div>
+                  <h3>${currentCard.a}</h3>
+                  <span style="font-size:11.5px;font-weight:600;opacity:0.85;">Did you know it? Rate below</span>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:10px;justify-content:space-between;">
+              <button class="btn-soft" id="fc-notyet" style="flex:1;background:var(--bg-subtle);color:var(--text-primary);">Not yet</button>
+              <button class="btn-primary" id="fc-knew" style="flex:1;">${Icons.get("check", 16, 2.5)} I knew it</button>
+            </div>
+          ` : `
+            <p style="padding:20px 0;font-size:13px;color:var(--text-secondary);">No flashcards for ${activeSub} yet. Tap Import File or + above to create cards!</p>
+          `}
+        </div>
+
+        <!-- TARGET NILAI UJIAN (Indonesian Campus Grade Calculator!) -->
+        <div class="section-row" style="margin-top:4px;">
+          <h2>Target Nilai UAS</h2>
+          <span class="section-link">Geser slider untuk cek nilai minimal UAS</span>
+        </div>
+
+        <div class="wellness-row">
+          ${study.grades.map((gr, idx) => {
+            const toLetter = (score) => score >= 85 ? "A" : score >= 78 ? "AB" : score >= 70 ? "B" : score >= 63 ? "BC" : score >= 55 ? "C" : score >= 45 ? "D" : "E";
+            const w = gr.examWeight / 100;
+            const rawNeeded = Math.round((gr.target - gr.workSoFar * (1 - w)) / w);
+            const displayPct = Math.max(0, Math.min(100, rawNeeded));
+            const maxFinal = Math.round(gr.workSoFar * (1 - w) + 100 * w);
+            const targetLetter = toLetter(gr.target);
+            const maxLetter = toLetter(maxFinal);
+            const r = 34;
+            const circ = 2 * Math.PI * r;
+            const offset = circ - (displayPct / 100) * circ;
+            const diff = displayPct - gr.workSoFar;
+            const accentVars = ["var(--kpi-habit-accent)", "var(--kpi-water-accent)", "var(--kpi-finance-accent)"];
+            const accent = accentVars[idx % accentVars.length];
+            const statusText = rawNeeded > 100
+              ? `Meski UAS 100%, nilai akhir maks ${maxFinal}% (Grade ${maxLetter})`
+              : rawNeeded <= 0
+                ? `Target ${gr.target}% (Grade ${targetLetter}) sudah aman! ✨`
+                : diff > 0
+                  ? `Butuh minimal ${displayPct}% di UAS (+${diff}% dari nilai sekarang)`
+                  : `Cukup ${displayPct}% di UAS (aman ${Math.abs(diff)}% dari nilai sekarang)`;
+            return `
+              <div class="card grade-card">
+                <div style="display:flex;align-items:center;gap:14px;">
+                  <svg width="84" height="84" viewBox="0 0 84 84" style="flex-shrink:0;">
+                    <circle cx="42" cy="42" r="${r}" stroke="var(--border-strong)" stroke-width="8" fill="none" />
+                    <circle cx="42" cy="42" r="${r}" stroke="${accent}" stroke-width="8" fill="none"
+                      stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
+                      transform="rotate(-90 42 42)" />
+                    <text x="42" y="42" text-anchor="middle" font-family="Poppins, sans-serif" font-size="16" font-weight="700" fill="currentColor">${displayPct}%</text>
+                    <text x="42" y="54" text-anchor="middle" font-family="Poppins, sans-serif" font-size="8.5" font-weight="600" fill="var(--text-muted)">UAS</text>
+                  </svg>
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                      <strong style="font-size:15.5px;color:${accent};">${gr.subject}</strong>
+                      <span class="ws-tag" style="margin:0;">Target ${targetLetter}</span>
+                    </div>
+                    <span style="font-size:12px;color:var(--text-secondary);line-height:1.45;display:block;margin-top:3px;">${statusText}</span>
+                  </div>
+                </div>
+
+                <div class="grade-slider-row">
+                  <div><span>Nilai Tugas & UTS</span><span style="font-variant-numeric:tabular-nums;">${gr.workSoFar}%</span></div>
+                  <input type="range" min="40" max="100" value="${gr.workSoFar}" data-gid="${gr.id}" data-gfield="workSoFar" />
+                </div>
+                <div class="grade-slider-row">
+                  <div><span>Bobot UAS</span><span style="font-variant-numeric:tabular-nums;">${gr.examWeight}%</span></div>
+                  <input type="range" min="15" max="70" value="${gr.examWeight}" data-gid="${gr.id}" data-gfield="examWeight" />
+                </div>
+                <div class="grade-slider-row">
+                  <div><span>Target Nilai Akhir</span><span style="font-variant-numeric:tabular-nums;">${gr.target}% (${targetLetter})</span></div>
+                  <input type="range" min="50" max="100" value="${gr.target}" data-gid="${gr.id}" data-gfield="target" />
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `,
+    bind(el, app) {
+      el.querySelector("#st-back").addEventListener("click", () => app.navigate("home"));
+      el.querySelectorAll("[data-sub]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          Store.update(s => { s.study.activeSubject = btn.dataset.sub; });
+          app.navigate("study", { cardIdx: 0 }, true);
+        });
+      });
+
+      const flipCard = el.querySelector("#fc-flip");
+      if (flipCard) flipCard.addEventListener("click", () => flipCard.classList.toggle("flipped"));
+
+      el.querySelector("#fc-del-card")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!currentCard) return;
+        Store.update(s => { s.study.flashcards = s.study.flashcards.filter(c => c.id !== currentCard.id); });
+        app.toast("Flashcard removed");
+        app.navigate("study", { cardIdx: 0 }, true);
+      });
+
+      /* Smart Import File Modal v2 — Offline Smart + Optional Gemini AI + Inline Editable Preview */
+      const openImportModal = () => {
+        const { FlashcardImporter } = window.Notesy;
+        let pendingCards = [];
+        let imageMode = "both";
+        let useAI = Boolean(FlashcardImporter.getApiKey());
+
+        app.openModal(`
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <div>
+              <h3 style="font-size:18px;font-weight:700;line-height:1.2;">Import Flashcards</h3>
+              <p style="font-size:12px;color:var(--text-secondary);">Buat kartu ${activeSub} dari PDF, PNG/JPG, TXT, MD, atau CSV</p>
+            </div>
+            <button type="button" class="icon-btn" id="imp-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+          </div>
+
+          <div class="field-group" style="margin-bottom:11px;">
+            <label class="field-label">Mode Generator</label>
+            <div class="modal-pill-grid" id="imp-engine-modes">
+              <button type="button" class="modal-pick-pill ${!useAI ? "active" : ""}" data-engine="offline">Smart Parser (Gratis)</button>
+              <button type="button" class="modal-pick-pill ${useAI ? "active" : ""}" data-engine="ai">✨ AI Gemini (Paling Rapi)</button>
+            </div>
+          </div>
+
+          <div id="imp-ai-key-wrap" class="field-group" style="display:${useAI ? "block" : "none"};margin-bottom:11px;">
+            <label class="field-label" for="imp-api-key">Gemini API Key (tersimpan lokal di browsermu)</label>
+            <div class="field-input-wrap" style="height:40px;">
+              <input id="imp-api-key" type="password" value="${FlashcardImporter.getApiKey()}" placeholder="Tempel AIza... dari aistudio.google.com" style="font-size:12px;" />
+            </div>
+            <span style="font-size:10.5px;color:var(--text-muted);display:block;margin-top:4px;">Mode AI langsung membaca gambar & PDF untuk menghasilkan soal ujian yang sangat rapi.</span>
+          </div>
+
+          <div class="field-group" style="margin-bottom:11px;">
+            <label class="field-label">Untuk File Gambar (PNG / JPG)</label>
+            <div class="modal-time-row" id="imp-img-modes">
+              <button type="button" class="modal-time-pill active" data-imode="both">Teks + Slide</button>
+              <button type="button" class="modal-time-pill" data-imode="ocr">Teks Saja</button>
+              <button type="button" class="modal-time-pill" data-imode="visual">Visual Card</button>
+            </div>
+          </div>
+
+          <label class="import-dropzone" id="imp-dropzone" for="imp-file-input">
+            <span class="import-drop-icon">${Icons.get("upload", 22)}</span>
+            <strong>Tarik file ke sini atau klik untuk memilih</strong>
+            <span>Mendukung .pdf, .png, .jpg, .webp, .txt, .md, .csv</span>
+            <input id="imp-file-input" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md,.csv,.tsv,image/*,application/pdf,text/plain" style="display:none;" />
+          </label>
+
+          <div id="imp-progress-wrap" style="display:none;margin-top:12px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:5px;">
+              <span id="imp-status-text">Memproses file...</span>
+              <span id="imp-pct-text" style="font-variant-numeric:tabular-nums;">0%</span>
+            </div>
+            <div class="bar-track" style="height:8px;"><div id="imp-bar-fill" class="bar-fill" style="width:0%;background:var(--grad-brand);"></div></div>
+          </div>
+
+          <div id="imp-error" style="display:none;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--rose-100);color:var(--rose-600);font-size:12px;font-weight:600;"></div>
+
+          <div id="imp-preview-wrap" style="display:none;margin-top:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong id="imp-preview-title" style="font-size:13.5px;">Hasil Flashcards</strong>
+              <span style="font-size:11px;color:var(--text-secondary);">Bisa langsung diedit sebelum disimpan</span>
+            </div>
+            <div id="imp-preview-list" class="imp-preview-list"></div>
+            <button type="button" class="btn-primary" id="imp-confirm-btn" style="margin-top:12px;">Add to ${activeSub}</button>
+          </div>
+        `, (mEl) => {
+          const dropzone = mEl.querySelector("#imp-dropzone");
+          const fileInput = mEl.querySelector("#imp-file-input");
+          const progWrap = mEl.querySelector("#imp-progress-wrap");
+          const statusTxt = mEl.querySelector("#imp-status-text");
+          const pctTxt = mEl.querySelector("#imp-pct-text");
+          const barFill = mEl.querySelector("#imp-bar-fill");
+          const errBox = mEl.querySelector("#imp-error");
+          const prevWrap = mEl.querySelector("#imp-preview-wrap");
+          const prevList = mEl.querySelector("#imp-preview-list");
+          const prevTitle = mEl.querySelector("#imp-preview-title");
+          const confirmBtn = mEl.querySelector("#imp-confirm-btn");
+          const aiKeyWrap = mEl.querySelector("#imp-ai-key-wrap");
+          const apiKeyInput = mEl.querySelector("#imp-api-key");
+
+          mEl.querySelector("#imp-close")?.addEventListener("click", () => app.closeModal());
+
+          mEl.querySelectorAll("[data-engine]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              mEl.querySelectorAll("[data-engine]").forEach(b => b.classList.remove("active"));
+              btn.classList.add("active");
+              useAI = btn.dataset.engine === "ai";
+              aiKeyWrap.style.display = useAI ? "block" : "none";
+            });
+          });
+
+          apiKeyInput?.addEventListener("change", () => FlashcardImporter.setApiKey(apiKeyInput.value));
+
+          mEl.querySelectorAll("[data-imode]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              mEl.querySelectorAll("[data-imode]").forEach(b => b.classList.remove("active"));
+              btn.classList.add("active");
+              imageMode = btn.dataset.imode;
+            });
+          });
+
+          function escAttr(str) {
+            return String(str || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+          }
+
+          function updateConfirmLabel() {
+            const selectedCount = pendingCards.filter(c => c.selected).length;
+            prevTitle.textContent = `Hasil ${pendingCards.length} Flashcard`;
+            confirmBtn.textContent = `Simpan ${selectedCount} Kartu ke ${activeSub}`;
+            confirmBtn.disabled = selectedCount === 0;
+          }
+
+          function renderPreview() {
+            updateConfirmLabel();
+            prevList.innerHTML = pendingCards.map((c, i) => `
+              <div class="imp-card-item ${c.selected ? "selected" : ""}">
+                <button type="button" class="check-box ${c.selected ? "checked" : ""}" data-ptoggle="${i}" style="margin-top:3px;">${Icons.get("check", 12, 2.8)}</button>
+                <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;">
+                  <textarea class="imp-edit-q" data-pq="${i}" rows="2" placeholder="Pertanyaan...">${escAttr(c.q)}</textarea>
+                  <textarea class="imp-edit-a" data-pa="${i}" rows="2" placeholder="Jawaban...">${escAttr(c.a)}</textarea>
+                  ${c.image ? `<span class="ws-tag" style="margin:0;align-self:flex-start;">🖼 Slide image terlampir</span>` : ""}
+                </div>
+              </div>
+            `).join("");
+
+            prevList.querySelectorAll("[data-ptoggle]").forEach(btn => {
+              btn.addEventListener("click", () => {
+                const idx = Number(btn.dataset.ptoggle);
+                if (pendingCards[idx]) pendingCards[idx].selected = !pendingCards[idx].selected;
+                renderPreview();
+              });
+            });
+            prevList.querySelectorAll("[data-pq]").forEach(inp => {
+              inp.addEventListener("input", () => {
+                const idx = Number(inp.dataset.pq);
+                if (pendingCards[idx]) pendingCards[idx].q = inp.value;
+              });
+            });
+            prevList.querySelectorAll("[data-pa]").forEach(ta => {
+              ta.addEventListener("input", () => {
+                const idx = Number(ta.dataset.pa);
+                if (pendingCards[idx]) pendingCards[idx].a = ta.value;
+              });
+            });
+          }
+
+          async function processSelectedFile(file) {
+            if (!file) return;
+            errBox.style.display = "none";
+            prevWrap.style.display = "none";
+            progWrap.style.display = "block";
+            statusTxt.textContent = `Membaca ${file.name}...`;
+            pctTxt.textContent = "5%";
+            barFill.style.width = "5%";
+
+            const keyVal = apiKeyInput ? apiKeyInput.value.trim() : "";
+            if (useAI && keyVal) FlashcardImporter.setApiKey(keyVal);
+
+            try {
+              const res = await FlashcardImporter.importFile(
+                file,
+                { imageMode, useAI, apiKey: keyVal, subject: activeSub },
+                (pct, label) => {
+                  pctTxt.textContent = `${pct}%`;
+                  barFill.style.width = `${pct}%`;
+                  if (label) statusTxt.textContent = label;
+                }
+              );
+              pendingCards = (res.cards || []).map(c => Object.assign({ selected: true }, c));
+              progWrap.style.display = "none";
+              prevWrap.style.display = "block";
+              renderPreview();
+            } catch (err) {
+              progWrap.style.display = "none";
+              errBox.style.display = "block";
+              errBox.textContent = err?.message || "Gagal membaca file ini.";
+            }
+          }
+
+          fileInput.addEventListener("change", () => {
+            if (fileInput.files?.[0]) processSelectedFile(fileInput.files[0]);
+          });
+          dropzone.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            dropzone.classList.add("dragover");
+          });
+          dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+          dropzone.addEventListener("drop", (e) => {
+            e.preventDefault();
+            dropzone.classList.remove("dragover");
+            if (e.dataTransfer?.files?.[0]) processSelectedFile(e.dataTransfer.files[0]);
+          });
+
+          confirmBtn.addEventListener("click", () => {
+            const chosen = pendingCards.filter(c => c.selected && c.q.trim() && c.a.trim());
+            if (!chosen.length) return;
+            const startIdx = deck.length;
+            Store.update(s => {
+              chosen.forEach((c, i) => {
+                s.study.flashcards.push({
+                  id: "fc" + Date.now() + "_" + i,
+                  subject: activeSub,
+                  q: c.q.trim(),
+                  a: c.a.trim(),
+                  image: c.image || null,
+                  mastered: false
+                });
+              });
+            });
+            app.closeModal();
+            app.toast(`✨ ${chosen.length} flashcards ditambahkan ke ${activeSub}!`);
+            app.navigate("study", { cardIdx: startIdx }, true);
+          });
+        });
+      };
+
+      el.querySelector("#st-import-file")?.addEventListener("click", openImportModal);
+      el.querySelector("#st-import-inline")?.addEventListener("click", openImportModal);
+
+      const advance = (mastered) => {
+        if (!currentCard) return;
+        Store.update(s => {
+          const fc = s.study.flashcards.find(c => c.id === currentCard.id);
+          if (fc) fc.mastered = mastered;
+        });
+        const nextIdx = deck.length > 1 ? (cardIdx + 1) % deck.length : 0;
+        app.toast(mastered ? "✨ Marked as mastered!" : "Saved for another review");
+        app.navigate("study", { cardIdx: nextIdx }, true);
+      };
+      el.querySelector("#fc-knew")?.addEventListener("click", () => advance(true));
+      el.querySelector("#fc-notyet")?.addEventListener("click", () => advance(false));
+
+      el.querySelectorAll("[data-gid]").forEach(sl => {
+        sl.addEventListener("change", () => {
+          const id = sl.dataset.gid;
+          const field = sl.dataset.gfield;
+          const val = Number(sl.value);
+          Store.update(s => {
+            const g = s.study.grades.find(x => x.id === id);
+            if (g) g[field] = val;
+          });
+          app.render(true);
+        });
+      });
+
+      el.querySelector("#st-add-card").addEventListener("click", () => {
+        app.openModal(`
+          <h3 style="font-size:17px;font-weight:800;margin-bottom:12px;">New ${activeSub} Flashcard</h3>
+          <form id="fc-form">
+            <div class="field-group">
+              <label class="field-label">Question</label>
+              <div class="field-input-wrap"><input id="fc-q" placeholder="e.g. Integral of cos(x)?" required /></div>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Answer</label>
+              <div class="field-input-wrap"><input id="fc-a" placeholder="e.g. sin(x) + C" required /></div>
+            </div>
+            <button type="submit" class="btn-primary">Add to Deck</button>
+          </form>
+        `, (mEl) => {
+          mEl.querySelector("#fc-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const q = mEl.querySelector("#fc-q").value.trim();
+            const a = mEl.querySelector("#fc-a").value.trim();
+            if (!q || !a) return;
+            Store.update(s => {
+              s.study.flashcards.push({ id: "fc" + Date.now(), subject: activeSub, q, a, mastered: false });
+            });
+            app.closeModal();
+            app.toast("Flashcard added!");
+            app.navigate("study", { cardIdx: deck.length }, true);
+          });
+        });
+      });
+    }
+  };
+};
+
+/* 3. HABITS & WELLNESS (Contoh 1 Supercharge: Slide Workout + Steps Ring + Days Without + Habit Library!) */
+window.Notesy.Screens.habits = () => {
+  const { Icons, Store } = window.Notesy;
+  const state = Store.get();
+  const stats = Store.getHabitStats();
+  const dayLetters = ["M", "T", "W", "T", "F", "S", "Today"];
+  const stepsPct = Math.min(100, Math.round((state.workout.steps / state.workout.stepsGoal) * 100));
+  const sr = 36, scirc = 2 * Math.PI * sr, soff = scirc - (stepsPct / 100) * scirc;
+
+  return {
+    activeTab: "habits",
+    html: `
+      <div class="screen">
+        <div class="sub-header">
+          <button class="icon-btn" id="hab-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
+          <div class="sub-header-titles">
+            <h1>Habits & Wellness</h1>
+            <p>${stats.doneToday} of ${stats.total} completed today (${stats.pct}%)</p>
+          </div>
+          <button class="pill-btn" id="hab-library">${Icons.get("layers", 13)} Library</button>
+          <button class="icon-btn accent" id="hab-add" aria-label="Add Habit">${Icons.get("plus", 19, 2.3)}</button>
+        </div>
+
+        <!-- Tactile Workout Slide-to-Complete + Steps Ring (Contoh 1 & 2!) -->
+        <div class="wellness-row">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:15px;">Steps</strong>
+              <span class="ws-tag" style="margin:0;">${stepsPct}% of goal</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:16px;margin-top:12px;">
+              <svg width="86" height="86" viewBox="0 0 86 86" style="flex-shrink:0;">
+                <circle cx="43" cy="43" r="${sr}" stroke="var(--bg-subtle)" stroke-width="8" fill="none" />
+                <circle cx="43" cy="43" r="${sr}" stroke="var(--rose-500)" stroke-width="8" fill="none"
+                  stroke-linecap="round" stroke-dasharray="${scirc.toFixed(1)}" stroke-dashoffset="${soff.toFixed(1)}"
+                  transform="rotate(-90 43 43)" />
+                <text x="43" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="currentColor">${state.workout.steps.toLocaleString()}</text>
+                <text x="43" y="54" text-anchor="middle" font-size="8.5" fill="var(--text-muted)">of ${state.workout.stepsGoal.toLocaleString()}</text>
+              </svg>
+              <div style="display:flex;flex-direction:column;gap:8px;flex:1;">
+                <button class="pill-btn brand" id="btn-add-steps">+ 1,000 steps</button>
+                <button class="pill-btn" id="btn-reset-steps">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:15px;">Move my body</strong>
+              <span style="font-size:11.5px;color:var(--text-muted);">${state.workout.minutes} mins</span>
+            </div>
+            <p style="font-size:13px;font-weight:700;margin-top:8px;">${state.workout.name}</p>
+            <div class="slide-track ${state.workout.done ? "done" : ""}" id="workout-slide" role="button" tabindex="0">
+              <div class="slide-fill"></div>
+              <div class="slide-thumb">${Icons.get(state.workout.done ? "check" : "arrowRight", 18, 2.4)}</div>
+              <span class="slide-label">${state.workout.done ? "Workout completed! ✨" : "Tap or slide to complete"}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Days Without Counters (Contoh 1 Habit Library!) -->
+        <div class="section-row" style="margin-top:4px;">
+          <h2>Days without</h2>
+          <span class="section-link">Clean streaks</span>
+        </div>
+        <div class="wellness-row">
+          ${state.daysWithout.map(dw => `
+            <div class="card" style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;">
+              <div>
+                <strong style="font-size:14px;display:block;">${dw.title}</strong>
+                <span style="font-size:11.5px;color:var(--text-secondary);">Next medal at ${dw.nextMedal} days</span>
+              </div>
+              <button class="pill-btn dw-pill-btn" data-dw-inc="${dw.id}">Day ${dw.days} +</button>
+            </div>
+          `).join("")}
+        </div>
+
+        <!-- Daily Progress Bar -->
+        <div class="card" style="margin-bottom:14px;padding:14px 16px;">
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:6px;">
+            <span>Daily Habit Completion</span>
+            <span style="color:var(--rose-500);font-family:var(--font-mono);">${stats.pct}%</span>
+          </div>
+          <div class="bar-track" style="height:9px;">
+            <div class="bar-fill" style="width:${stats.pct}%;background:var(--rose-500);"></div>
+          </div>
+        </div>
+
+        ${state.habits.map(h => {
+          const isToday = h.days[6] === 1;
+          return `
+            <div class="habit-card">
+              <div class="habit-top" data-toggle-today="${h.id}">
+                <span class="check-box ${isToday ? "checked" : ""}">${Icons.get("check", 13, 2.8)}</span>
+                <div class="habit-meta">
+                  <h4>${h.name}</h4>
+                  <span>🔥 ${h.streak} day streak</span>
+                </div>
+                <span style="font-size:11.5px;font-weight:600;color:${isToday ? "var(--kpi-finance-accent)" : "var(--text-muted)"};">
+                  ${isToday ? "Done" : "Tap"}
+                </span>
+              </div>
+              <div class="habit-dots">
+                ${h.days.map((val, idx) => `
+                  <button class="h-day-dot ${val ? "done" : ""}" data-hid="${h.id}" data-didx="${idx}">
+                    ${dayLetters[idx]}
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `,
+    bind(el, app) {
+      el.querySelector("#hab-back").addEventListener("click", () => app.navigate("home"));
+
+      el.querySelector("#btn-add-steps").addEventListener("click", () => {
+        Store.update(s => { s.workout.steps = Math.min(20000, s.workout.steps + 1000); });
+        app.toast("👟 +1,000 steps added!");
+        app.render(true);
+      });
+      el.querySelector("#btn-reset-steps").addEventListener("click", () => {
+        Store.update(s => { s.workout.steps = 0; });
+        app.render(true);
+      });
+      el.querySelector("#workout-slide").addEventListener("click", () => {
+        Store.update(s => {
+          s.workout.done = !s.workout.done;
+          const ex = s.habits.find(h => h.id === "h2");
+          if (ex) ex.days[6] = s.workout.done ? 1 : 0;
+        });
+        app.toast(Store.get().workout.done ? "🔥 Workout completed!" : "Workout reset");
+        app.render(true);
+      });
+
+      el.querySelectorAll("[data-dw-inc]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          Store.update(s => {
+            const item = s.daysWithout.find(d => d.id === btn.dataset.dwInc);
+            if (item) {
+              item.days += 1;
+              if (item.days >= item.nextMedal) item.nextMedal = item.days + 7;
+            }
+          });
+          app.toast("🏅 Streak updated!");
+          app.render(true);
+        });
+      });
+
+      function toggleHabitDay(hid, idx) {
+        Store.update(s => {
+          const h = s.habits.find(x => x.id === hid);
+          if (!h) return;
+          const prev = h.days[idx];
+          h.days[idx] = prev ? 0 : 1;
+          if (idx === 6) h.streak = Math.max(0, h.streak + (prev ? -1 : 1));
+        });
+        app.render(true);
+      }
+      el.querySelectorAll("[data-toggle-today]").forEach(row => {
+        row.addEventListener("click", () => toggleHabitDay(row.dataset.toggleToday, 6));
+      });
+      el.querySelectorAll(".h-day-dot").forEach(dot => {
+        dot.addEventListener("click", (e) => {
+          e.stopPropagation();
+          toggleHabitDay(dot.dataset.hid, Number(dot.dataset.didx));
+        });
+      });
+
+      // Habit Library Modal (Contoh 1!)
+      el.querySelector("#hab-library").addEventListener("click", () => {
+        const library = [
+          "No phone 30 min before bed",
+          "2 litres of water daily",
+          "Pilates or stretch 3x a week",
+          "Journal 5 minutes every night",
+          "Save 15% of monthly allowance",
+          "Review 5 flashcards after class"
+        ];
+        app.openModal(`
+          <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">Habit Library</h3>
+          <p style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">Tap + to add a curated 2027 habit straight to your tracker.</p>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${library.map(name => `
+              <button class="card" data-lib-add="${name}" style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center;box-shadow:none;">
+                <strong style="font-size:13px;">${name}</strong>
+                <span class="pill-btn brand" style="padding:4px 10px;font-size:11px;">+ Add</span>
+              </button>
+            `).join("")}
+          </div>
+        `, (mEl) => {
+          mEl.querySelectorAll("[data-lib-add]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const name = btn.dataset.libAdd;
+              Store.update(s => {
+                if (!s.habits.some(h => h.name === name)) {
+                  s.habits.unshift({ id: "h" + Date.now(), name, streak: 1, days: [0, 0, 0, 0, 0, 0, 1] });
+                }
+              });
+              app.closeModal();
+              app.toast(`Added "${name}"`);
+              app.render(true);
+            });
+          });
+        });
+      });
+
+      el.querySelector("#hab-add").addEventListener("click", () => {
+        app.openModal(`
+          <h3 style="font-size:17px;font-weight:800;margin-bottom:12px;">Create New Habit</h3>
+          <form id="habit-form">
+            <div class="field-group">
+              <label class="field-label">Habit Name</label>
+              <div class="field-input-wrap"><input id="nh-name" placeholder="e.g. Meditate for 10 minutes" required /></div>
+            </div>
+            <button type="submit" class="btn-primary">Add Habit</button>
+          </form>
+        `, (mEl) => {
+          mEl.querySelector("#habit-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const name = mEl.querySelector("#nh-name").value.trim();
+            if (!name) return;
+            Store.update(s => {
+              s.habits.unshift({ id: "h" + Date.now(), name, streak: 1, days: [0, 0, 0, 0, 0, 0, 1] });
+            });
+            app.closeModal();
+            app.toast("New habit added!");
+            app.render(true);
+          });
+        });
+      });
+    }
+  };
+};
+
+/* 4. JOURNALING */
+window.Notesy.Screens.journaling = () => {
+  const { Icons, Store } = window.Notesy;
+  const j = Store.get().journal;
+  const moods = [
+    { name: "Happy", emoji: "☀️" },
+    { name: "Calm", emoji: "🌷" },
+    { name: "Focused", emoji: "✨" },
+    { name: "Tired", emoji: "🌙" }
+  ];
+  const entryText = j.entries[j.selectedDate] || "";
+  const calDates = [26, 27, 28, 29, 30, 31, 1];
+  const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  return {
+    activeTab: "journaling",
+    html: `
+      <div class="screen">
+        <div class="sub-header">
+          <button class="icon-btn" id="jr-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
+          <div class="sub-header-titles">
+            <h1>Journaling</h1>
+            <p>July ${j.selectedDate} • Mood check-in & auto-saved reflection</p>
+          </div>
+          <button class="icon-btn accent" id="jr-add-grat" aria-label="Add Gratitude">${Icons.get("plus", 19, 2.3)}</button>
+        </div>
+
+        <div class="section-row" style="margin-top:0;"><h2>How do you feel today?</h2></div>
+        <div class="mood-grid">
+          ${moods.map(m => `
+            <button class="mood-btn ${j.mood === m.name ? "active" : ""}" data-mood="${m.name}">
+              <span class="mood-emoji">${m.emoji}</span>
+              ${m.name}
+            </button>
+          `).join("")}
+        </div>
+
+        <div class="bento-2col">
+          <div>
+            <div class="card" style="margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <strong style="font-size:14px;color:var(--rose-500);">Grateful For</strong>
+                <span style="font-size:11px;color:var(--text-muted);">${j.grateful.length} moments</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:7px;">
+                ${j.grateful.map((g, i) => `
+                  <div style="font-size:13px;line-height:1.5;display:flex;gap:8px;">
+                    <span style="color:var(--rose-500);font-weight:800;">${i + 1}.</span>
+                    <span>${g}</span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <strong style="font-size:14px;">Daily Reflection — July ${j.selectedDate}</strong>
+                <span id="jr-saved" style="font-size:11px;font-weight:700;color:var(--emerald-600);">Saved</span>
+              </div>
+              <textarea class="journal-textarea" id="jr-text" placeholder="Write your thoughts freely...">${entryText}</textarea>
+            </div>
+          </div>
+
+          <div class="card" style="align-self:start;">
+            <strong style="font-size:14px;display:block;margin-bottom:12px;">Calendar — July</strong>
+            <div class="cal-grid">
+              ${weekDays.map(w => `<div class="cal-head">${w}</div>`).join("")}
+              ${calDates.map(d => {
+                const isNextMonth = d === 1;
+                const hasEntry = Boolean(j.entries[d]);
+                return `
+                  <button class="cal-day ${isNextMonth ? "muted" : ""} ${hasEntry ? "has-entry" : ""} ${j.selectedDate === d ? "selected" : ""}" data-cdate="${d}">
+                    ${d}
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        </div>
+      </div>
+    `,
+    bind(el, app) {
+      el.querySelector("#jr-back").addEventListener("click", () => app.navigate("home"));
+      el.querySelectorAll(".mood-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          Store.update(s => { s.journal.mood = btn.dataset.mood; });
+          app.toast(`Mood set to ${btn.dataset.mood}`);
+          app.render(true);
+        });
+      });
+      el.querySelectorAll("[data-cdate]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const d = Number(btn.dataset.cdate);
+          if (d === 1) return;
+          Store.update(s => { s.journal.selectedDate = d; });
+          app.render(true);
+        });
+      });
+      const ta = el.querySelector("#jr-text");
+      const badge = el.querySelector("#jr-saved");
+      ta.addEventListener("input", () => {
+        badge.textContent = "Saving...";
+        Store.update(s => { s.journal.entries[s.journal.selectedDate] = ta.value; });
+        setTimeout(() => { badge.textContent = "Saved"; }, 220);
+      });
+      el.querySelector("#jr-add-grat").addEventListener("click", () => {
+        app.openModal(`
+          <h3 style="font-size:17px;font-weight:800;margin-bottom:12px;">Add Gratitude Moment</h3>
+          <form id="grat-form">
+            <div class="field-group">
+              <div class="field-input-wrap"><input id="grat-inp" placeholder="What made you smile today?" required /></div>
+            </div>
+            <button type="submit" class="btn-primary">Add Moment</button>
+          </form>
+        `, (mEl) => {
+          mEl.querySelector("#grat-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const val = mEl.querySelector("#grat-inp").value.trim();
+            if (!val) return;
+            Store.update(s => { s.journal.grateful.push(val); });
+            app.closeModal();
+            app.toast("Gratitude saved!");
+            app.render(true);
+          });
+        });
+      });
+    }
+  };
+};
+
+/* 5. FINANCIAL RECORDS */
+window.Notesy.Screens.finance = () => {
+  const { Icons, Store } = window.Notesy;
+  const state = Store.get();
+  const fin = Store.getFinanceSummary();
+  const tab = state.finance.tab || "overview";
+
+  const expenses = state.finance.transactions.filter(t => t.type === "expense");
+  const maxExp = Math.max(...expenses.map(e => e.amount), 1);
+
+  const r = 36;
+  const circ = 2 * Math.PI * r;
+  const expArc = (fin.expensePct / 100) * circ;
+
+  return {
+    activeTab: "finance",
+    html: `
+      <div class="screen">
+        <div class="sub-header">
+          <button class="icon-btn" id="fin-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
+          <div class="sub-header-titles">
+            <h1>Financial Records</h1>
+            <p>Live cashflow & monthly allocation</p>
+          </div>
+          <button class="icon-btn accent" id="fin-add" aria-label="Add Transaction">${Icons.get("plus", 19, 2.3)}</button>
+        </div>
+
+        <div class="balance-hero">
+          <small>Total Net Balance</small>
+          <h2>${Store.formatIDR(fin.balance)}</h2>
+          <div class="io-grid">
+            <div class="io-box">
+              <span style="color:#6ee7b7;">Income (${fin.incomePct}%)</span>
+              <strong>${Store.formatIDR(fin.income)}</strong>
+            </div>
+            <div class="io-box">
+              <span style="color:#fda4c4;">Expenses (${fin.expensePct}%)</span>
+              <strong>${Store.formatIDR(fin.expense)}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="seg-tabs">
+          <button class="seg-tab ${tab === "overview" ? "active" : ""}" data-ftab="overview">Spending Breakdown</button>
+          <button class="seg-tab ${tab === "banks" ? "active" : ""}" data-ftab="banks">Bank Accounts</button>
+        </div>
+
+        ${tab === "overview" ? `
+          <div class="card">
+            <div class="donut-row">
+              <svg width="88" height="88" viewBox="0 0 88 88" style="flex-shrink:0;">
+                <circle cx="44" cy="44" r="${r}" stroke="#10b981" stroke-width="11" fill="none"/>
+                <circle cx="44" cy="44" r="${r}" stroke="#e11d62" stroke-width="11" fill="none"
+                  stroke-dasharray="${expArc} ${circ}" transform="rotate(-90 44 44)" stroke-linecap="round"/>
+                <text x="44" y="48" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" fill="currentColor">${fin.incomePct}%</text>
+              </svg>
+              <div>
+                <strong style="font-size:15px;display:block;margin-bottom:4px;">Healthy Savings Ratio</strong>
+                <p style="font-size:12.5px;color:var(--text-secondary);line-height:1.5;">You've kept expenses at <strong>${fin.expensePct}%</strong> of total cashflow this month.</p>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              ${expenses.map(ex => {
+                const pct = Math.min(100, Math.round((ex.amount / maxExp) * 100));
+                return `
+                  <div>
+                    <div style="display:flex;justify-content:space-between;font-size:13px;">
+                      <strong style="font-weight:700;">${ex.title}</strong>
+                      <strong style="font-family:var(--font-mono);color:${ex.color};">${Store.formatIDR(ex.amount)}</strong>
+                    </div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${ex.color};"></div></div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        ` : `
+          <div class="bank-grid">
+            ${state.finance.banks.map(b => `
+              <div class="bank-card">
+                <small style="color:${b.color};">${b.name}</small>
+                <strong>${b.pct}%</strong>
+                <span>${Store.formatIDR(fin.balance * (b.pct / 100))}</span>
+              </div>
+            `).join("")}
+          </div>
+          <div class="card">
+            <strong style="font-size:14px;display:block;margin-bottom:10px;">Recent Transactions</strong>
+            ${state.finance.transactions.map(tx => `
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border-subtle);">
+                <div>
+                  <strong style="font-size:13.5px;display:block;">${tx.title}</strong>
+                  <span style="font-size:11.5px;color:var(--text-muted);">${tx.category} • ${tx.date}</span>
+                </div>
+                <strong style="font-family:var(--font-mono);font-size:13px;color:${tx.type === "income" ? "var(--emerald-600)" : "var(--rose-500)"};">
+                  ${tx.type === "income" ? "+" : "-"}${Store.formatIDR(tx.amount)}
+                </strong>
+              </div>
+            `).join("")}
+          </div>
+        `}
+      </div>
+    `,
+    bind(el, app) {
+      el.querySelector("#fin-back").addEventListener("click", () => app.navigate("home"));
+      el.querySelectorAll("[data-ftab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          Store.update(s => { s.finance.tab = btn.dataset.ftab; });
+          app.render(true);
+        });
+      });
+      el.querySelector("#fin-add").addEventListener("click", () => {
+        app.openModal(`
+          <h3 style="font-size:17px;font-weight:800;margin-bottom:12px;">Log Transaction</h3>
+          <form id="tx-form">
+            <div class="field-group">
+              <label class="field-label">Description</label>
+              <div class="field-input-wrap"><input id="tx-title" placeholder="e.g. Iced Latte & Snacks" required /></div>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Amount (IDR)</label>
+              <div class="field-input-wrap"><input id="tx-amt" type="number" min="1000" step="1000" placeholder="50000" required /></div>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Type</label>
+              <div class="field-input-wrap">
+                <select id="tx-type" style="width:100%;border:none;outline:none;background:transparent;font-weight:600;">
+                  <option value="expense">Expense (Outcome)</option>
+                  <option value="income">Income</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="btn-primary">Add Record</button>
+          </form>
+        `, (mEl) => {
+          mEl.querySelector("#tx-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const title = mEl.querySelector("#tx-title").value.trim();
+            const amount = Number(mEl.querySelector("#tx-amt").value);
+            const type = mEl.querySelector("#tx-type").value;
+            if (!title || !amount) return;
+            Store.update(s => {
+              s.finance.transactions.unshift({
+                id: "tx" + Date.now(),
+                title,
+                category: type === "income" ? "Income" : "Lifestyle",
+                type,
+                amount,
+                date: "Today",
+                color: type === "income" ? "#10b981" : "#e11d62"
+              });
+            });
+            app.closeModal();
+            app.toast("Financial record updated!");
+            app.render(true);
+          });
+        });
+      });
+    }
+  };
+};

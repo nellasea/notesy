@@ -1,0 +1,7 @@
+# Reference videos & OS junk
+*.mp4
+*.webm
+*.mov
+.DS_Store
+Thumbs.db
+node_modules/

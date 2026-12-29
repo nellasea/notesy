@@ -1,0 +1,458 @@
+/* Notesy App Controller v2 — Adaptive Desktop Sidebar + Mobile Glass Nav + Smart Assistant + Pomodoro */
+(() => {
+  const { Store, Icons, Screens } = window.Notesy;
+
+  const viewport = document.getElementById("app-viewport");
+  const sidebar = document.getElementById("desktop-sidebar");
+  const navWrap = document.getElementById("bottom-nav-wrap");
+  const assistantEl = document.getElementById("assistant-panel");
+  const modalRoot = document.getElementById("modal-root");
+  const toastRoot = document.getElementById("toast-container");
+  const statusTime = document.getElementById("status-time");
+
+  let currentRoute = Store.get().loggedIn ? "home" : "welcome";
+  let currentParams = {};
+  let assistantOpen = false;
+  let pomInterval = null;
+
+  function applyTheme() {
+    const theme = Store.get().theme || "light";
+    document.documentElement.dataset.theme = theme;
+    const lbl = document.getElementById("ctrl-theme-label");
+    const ico = document.getElementById("ctrl-theme-icon");
+    if (lbl) lbl.textContent = theme === "dark" ? "Cherry Cream" : "Burgundy Velvet";
+    if (ico) ico.innerHTML = Icons.get(theme === "dark" ? "sun" : "moon", 14);
+    const metaTheme = document.getElementById("meta-theme-color");
+    if (metaTheme) metaTheme.setAttribute("content", theme === "dark" ? "#2E0C17" : "#FDF4F5");
+  }
+
+  function applyMobilePreview() {
+    const isMobile = Boolean(Store.get().mobilePreview);
+    document.body.classList.toggle("mobile-preview", isMobile);
+    const modeLbl = document.getElementById("ctrl-mode-label");
+    if (modeLbl) modeLbl.textContent = isMobile ? "Desktop App" : "Mobile Frame";
+  }
+
+  // Register Service Worker for offline PWA support
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+
+  function toggleTheme() {
+    Store.update(s => { s.theme = s.theme === "dark" ? "light" : "dark"; });
+    applyTheme();
+    toast(Store.get().theme === "dark" ? "Switched to Burgundy Velvet" : "Switched to Cherry Cream");
+  }
+
+  function toast(message) {
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.textContent = message;
+    toastRoot.appendChild(t);
+    setTimeout(() => {
+      t.style.opacity = "0";
+      t.style.transform = "translateY(-8px)";
+      t.style.transition = "all 0.2s";
+      setTimeout(() => t.remove(), 220);
+    }, 2200);
+  }
+
+  function openModal(contentHtml, onMount) {
+    modalRoot.innerHTML = `
+      <div class="modal-sheet" role="dialog" aria-modal="true">
+        <div class="sheet-handle"></div>
+        ${contentHtml}
+      </div>
+    `;
+    modalRoot.classList.add("open");
+    modalRoot.setAttribute("aria-hidden", "false");
+    if (onMount) onMount(modalRoot);
+  }
+
+  function closeModal() {
+    modalRoot.classList.remove("open");
+    modalRoot.setAttribute("aria-hidden", "true");
+  }
+
+  modalRoot.addEventListener("click", (e) => {
+    if (e.target === modalRoot) closeModal();
+  });
+
+  /* ================= DESKTOP GLASS SIDEBAR (Contoh 1) ================= */
+  function renderSidebar(activeTab, hidden) {
+    if (hidden) {
+      sidebar.classList.add("hidden");
+      return;
+    }
+    sidebar.classList.remove("hidden");
+    const state = Store.get();
+    const unreadTotal = state.chats.reduce((acc, c) => acc + (c.unread || 0), 0);
+    const pendingTasks = state.tasks.filter(t => !t.done).length;
+    const initials = state.user.name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
+
+    const primary = [
+      { id: "home", label: "Today", icon: "home", badge: pendingTasks > 0 ? pendingTasks : "" },
+      { id: "schedule", label: "Schedule", icon: "calendar" },
+      { id: "study", label: "Student Hub", icon: "gradCap", badge: `${state.study.examDaysLeft}d` },
+      { id: "habits", label: "Habits & Wellness", icon: "flame" },
+      { id: "editor", label: "Notes", icon: "file", badge: state.notes.length }
+    ];
+    const secondary = [
+      { id: "journaling", label: "Journaling", icon: "book" },
+      { id: "finance", label: "Finance", icon: "wallet" },
+      { id: "friends", label: "Chats", icon: "chat", badge: unreadTotal > 0 ? unreadTotal : "" },
+      { id: "search", label: "Explore", icon: "search" }
+    ];
+
+    sidebar.innerHTML = `
+      <div class="sb-brand">
+        <div class="sb-logo">${Icons.logoMark(24)}</div>
+        <div>
+          <strong>Notesy</strong>
+          <span>Student Day OS</span>
+        </div>
+      </div>
+
+      <div class="sb-group-label">Planner</div>
+      <nav class="sb-nav">
+        ${primary.map(it => `
+          <button class="sb-item ${activeTab === it.id ? "active" : ""}" data-sb-nav="${it.id}">
+            ${Icons.get(it.icon, 17, activeTab === it.id ? 2.2 : 1.9)}
+            <span>${it.label}</span>
+            ${it.badge ? `<span class="sb-badge">${it.badge}</span>` : ""}
+          </button>
+        `).join("")}
+      </nav>
+
+      <div class="sb-group-label">Life Spaces</div>
+      <nav class="sb-nav">
+        ${secondary.map(it => `
+          <button class="sb-item ${activeTab === it.id ? "active" : ""}" data-sb-nav="${it.id}">
+            ${Icons.get(it.icon, 17, activeTab === it.id ? 2.2 : 1.9)}
+            <span>${it.label}</span>
+            ${it.badge ? `<span class="sb-badge">${it.badge}</span>` : ""}
+          </button>
+        `).join("")}
+      </nav>
+
+      <div class="sb-footer">
+        <button class="sb-ai-cta" id="sb-open-ai">
+          ${Icons.get("sparkle", 15)} Ask Notesy
+        </button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <button class="pill-btn" id="sb-toggle-theme" style="padding:7px 8px;font-size:11px;">
+            ${Icons.get(state.theme === "dark" ? "sun" : "moon", 13)} ${state.theme === "dark" ? "Cherry Pink" : "Burgundy"}
+          </button>
+          <button class="pill-btn" id="sb-toggle-mobile" style="padding:7px 8px;font-size:11px;">
+            ${Icons.get("phone", 13)} Mobile
+          </button>
+        </div>
+        <button class="sb-user-pill" data-sb-nav="profile">
+          <div class="avatar-circle" style="width:34px;height:34px;font-size:12px;">${initials}</div>
+          <div style="min-width:0;flex:1;">
+            <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${state.user.name}</strong>
+            <span>Account & Theme</span>
+          </div>
+        </button>
+      </div>
+    `;
+
+    sidebar.querySelectorAll("[data-sb-nav]").forEach(btn => {
+      btn.addEventListener("click", () => navigate(btn.dataset.sbNav));
+    });
+    sidebar.querySelector("#sb-open-ai")?.addEventListener("click", () => toggleAssistant(true));
+    sidebar.querySelector("#sb-toggle-theme")?.addEventListener("click", () => { toggleTheme(); render(true); });
+    sidebar.querySelector("#sb-toggle-mobile")?.addEventListener("click", () => {
+      Store.update(s => { s.mobilePreview = true; });
+      applyMobilePreview();
+      toast("Mobile Frame Preview");
+    });
+  }
+
+  /* ================= MOBILE GLASS BOTTOM NAV ================= */
+  function renderMobileNav(activeTab, hidden) {
+    if (hidden) {
+      navWrap.classList.add("hidden");
+      return;
+    }
+    navWrap.classList.remove("hidden");
+    const unreadTotal = Store.get().chats.reduce((acc, c) => acc + (c.unread || 0), 0);
+
+    navWrap.innerHTML = `
+      <div class="nav-pill">
+        <button class="nav-item ${activeTab === "home" ? "active" : ""}" data-nav="home">
+          ${Icons.get("home", 19, activeTab === "home" ? 2.2 : 1.9)}
+          <span>Today</span>
+        </button>
+        <button class="nav-item ${activeTab === "schedule" || activeTab === "study" ? "active" : ""}" data-nav="schedule">
+          ${Icons.get("calendar", 19, activeTab === "schedule" ? 2.2 : 1.9)}
+          <span>Plan</span>
+        </button>
+        <button class="nav-fab" data-nav="new-note" aria-label="New Note">
+          ${Icons.get("plus", 22, 2.5)}
+        </button>
+        <button class="nav-item ${activeTab === "friends" ? "active" : ""}" data-nav="friends">
+          <span class="nav-badge">
+            ${Icons.get("chat", 19, activeTab === "friends" ? 2.2 : 1.9)}
+            ${unreadTotal > 0 ? '<span class="nav-dot"></span>' : ""}
+          </span>
+          <span>Chats</span>
+        </button>
+        <button class="nav-item ${activeTab === "profile" ? "active" : ""}" data-nav="profile">
+          ${Icons.get("user", 19, activeTab === "profile" ? 2.2 : 1.9)}
+          <span>Account</span>
+        </button>
+      </div>
+    `;
+
+    navWrap.querySelectorAll("[data-nav]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const dest = btn.dataset.nav;
+        if (dest === "new-note") navigate("editor", { noteId: "new" });
+        else navigate(dest);
+      });
+    });
+  }
+
+  /* ================= SMART ASSISTANT ("Ask it" — Contoh 6!) ================= */
+  function handleAssistantCommand(raw) {
+    const text = raw.trim();
+    if (!text) return;
+    const lower = text.toLowerCase();
+    const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+    Store.update(s => {
+      s.assistantMessages.push({ from: "me", text, time: now });
+    });
+
+    let reply = "";
+    if (lower.includes("plan my day") || lower.includes("auto plan") || lower.includes("jadwal")) {
+      const placed = Store.planMyDay();
+      reply = placed > 0
+        ? `Done! I placed ${placed} pending task${placed > 1 ? "s" : ""} into your free timeline gaps. Everything has a time now.`
+        : "Your pending tasks are already slotted into your timeline! Add a new task and I can fit it in.";
+    } else if (lower.includes("water") || lower.includes("air") || lower.includes("minum")) {
+      Store.update(s => { s.water.glasses = Math.min(s.water.goal + 4, s.water.glasses + 1); });
+      const w = Store.get().water;
+      reply = `Logged +1 glass of water! You're now at ${w.glasses} of ${w.goal} glasses (${((w.glasses * w.mlPerGlass) / 1000).toFixed(2)}L).`;
+    } else if (lower.includes("dark") || lower.includes("berry")) {
+      if (Store.get().theme !== "dark") toggleTheme();
+      reply = "Switched your workspace to Berry Glass dark mode.";
+    } else if (lower.includes("light") || lower.includes("daylight")) {
+      if (Store.get().theme !== "light") toggleTheme();
+      reply = "Switched your workspace back to Daylight Pro light mode.";
+    } else if (lower.includes("move ") && lower.includes(" to ")) {
+      // Example: "move statistics to 4pm" or "move logika to 14"
+      const m = lower.match(/move\s+(.+?)\s+to\s+(\d{1,2})\s*(am|pm)?/);
+      if (m) {
+        const keyword = m[1].trim();
+        let hr = parseInt(m[2], 10);
+        if (m[3] === "pm" && hr < 12) hr += 12;
+        if (m[3] === "am" && hr === 12) hr = 0;
+        let movedName = null;
+        Store.update(s => {
+          const course = s.courses.find(c => c.title.toLowerCase().includes(keyword));
+          if (course) {
+            course.startHour = hr;
+            course.time = Store.formatHour(hr);
+            movedName = course.title;
+          } else {
+            const task = s.tasks.find(t => t.text.toLowerCase().includes(keyword));
+            if (task) {
+              task.plannedHour = hr;
+              movedName = task.text;
+            }
+          }
+        });
+        reply = movedName
+          ? `Moved "${movedName}" to ${Store.formatHour(hr)} on your timeline.`
+          : `I couldn't find an item matching "${keyword}" today. Try "Move Statistics to 4pm" or "Move Logika to 2pm".`;
+      } else {
+        reply = 'Try saying something like: "Move Statistics to 4pm" or "Move Logika to 2pm".';
+      }
+    } else if (lower.startsWith("add task ") || lower.startsWith("tambah ")) {
+      const title = text.replace(/^(add task|tambah)\s+/i, "").trim();
+      Store.update(s => {
+        s.tasks.unshift({ id: "t" + Date.now(), text: title, category: "Quick", duration: 1, done: false, plannedHour: null, color: "#e11d62" });
+      });
+      reply = `Added "${title}" to your To Plan list. Ask me to "Plan my day" to slot it into a free gap!`;
+    } else if (lower.includes("first") || lower.includes("focus") || lower.includes("priorit")) {
+      const s = Store.get();
+      const nextTask = s.tasks.find(t => !t.done);
+      const lowWater = s.water.glasses < 4;
+      reply = `Start with "${nextTask ? nextTask.text : "reviewing Kalkulus flashcards"}" — your ${s.study.examTitle} is in ${s.study.examDaysLeft} days.${lowWater ? ` Also grab a glass of water (you're at ${s.water.glasses}/${s.water.goal}).` : ""}`;
+    } else {
+      reply = `Got it! Try commands like "Plan my day", "Move Statistics to 4pm", "Add 1 glass of water", "Add task Finish essay", or "What should I do first?".`;
+    }
+
+    Store.update(s => {
+      s.assistantMessages.push({ from: "ai", text: reply, time: now });
+    });
+    render(true);
+    renderAssistant();
+  }
+
+  function renderAssistant() {
+    const state = Store.get();
+    assistantEl.classList.toggle("open", assistantOpen);
+    assistantEl.setAttribute("aria-hidden", String(!assistantOpen));
+    if (!assistantOpen) return;
+
+    const firstName = state.user.name.split(" ")[0];
+    const prompts = [
+      { label: "Plan my day", sub: "Fill free timeline gaps", cmd: "Plan my day", col: "#7c3aed", bg: "var(--violet-100)", ic: "wand" },
+      { label: "Move Statistics to 4pm", sub: "Reschedule class live", cmd: "Move Statistics to 4pm", col: "#e11d62", bg: "var(--rose-100)", ic: "calendar" },
+      { label: "Add 1 glass of water", sub: "Update hydration glass", cmd: "Add 1 glass of water", col: "#0284c7", bg: "var(--sky-100)", ic: "droplet" },
+      { label: "What should I do first?", sub: "Smart priority advice", cmd: "What should I do first?", col: "#059669", bg: "var(--emerald-100)", ic: "sparkle" }
+    ];
+
+    assistantEl.innerHTML = `
+      <div class="ai-head">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="ai-orb"></div>
+          <div>
+            <strong style="font-size:14.5px;display:block;">Ask Notesy</strong>
+            <span style="font-size:11px;color:var(--text-muted);">Live workspace assistant</span>
+          </div>
+        </div>
+        <button class="icon-btn" id="ai-close" style="width:34px;height:34px;" aria-label="Close Assistant">${Icons.get("close", 16)}</button>
+      </div>
+
+      <div class="ai-body" id="ai-scroll">
+        <div style="margin-bottom:4px;">
+          <strong style="font-family:var(--font-serif);font-size:24px;font-weight:400;">Hey, ${firstName}.</strong>
+          <p style="font-size:12px;color:var(--text-secondary);">Tap a shortcut or type a command to update your day.</p>
+        </div>
+
+        <div class="ai-prompts">
+          ${prompts.map(p => `
+            <button class="ai-prompt-btn" data-ai-cmd="${p.cmd}">
+              <span class="ai-prompt-icon" style="background:${p.bg};color:${p.col};">${Icons.get(p.ic, 15)}</span>
+              <div>
+                <strong>${p.label}</strong>
+                <span>${p.sub}</span>
+              </div>
+            </button>
+          `).join("")}
+        </div>
+
+        ${state.assistantMessages.map(m => `
+          <div class="ai-msg ${m.from}">${m.text}</div>
+        `).join("")}
+      </div>
+
+      <form class="ai-composer" id="ai-form">
+        <input id="ai-input" placeholder="e.g. Move Logika to 2pm..." autocomplete="off" />
+        <button type="submit" class="send-btn" aria-label="Send">${Icons.get("send", 15)}</button>
+      </form>
+    `;
+
+    assistantEl.querySelector("#ai-close").addEventListener("click", () => toggleAssistant(false));
+    assistantEl.querySelectorAll("[data-ai-cmd]").forEach(btn => {
+      btn.addEventListener("click", () => handleAssistantCommand(btn.dataset.aiCmd));
+    });
+    assistantEl.querySelector("#ai-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = assistantEl.querySelector("#ai-input");
+      if (inp.value.trim()) {
+        handleAssistantCommand(inp.value);
+        inp.value = "";
+      }
+    });
+
+    const sc = assistantEl.querySelector("#ai-scroll");
+    if (sc) sc.scrollTop = sc.scrollHeight;
+  }
+
+  function toggleAssistant(force) {
+    assistantOpen = typeof force === "boolean" ? force : !assistantOpen;
+    document.body.classList.toggle("assistant-open", assistantOpen);
+    renderAssistant();
+  }
+
+  /* ================= POMODORO TICK ================= */
+  function togglePomodoro() {
+    Store.update(s => { s.pomodoro.running = !s.pomodoro.running; });
+    if (Store.get().pomodoro.running) {
+      if (!pomInterval) {
+        pomInterval = setInterval(() => {
+          const s = Store.get();
+          if (!s.pomodoro.running) {
+            clearInterval(pomInterval);
+            pomInterval = null;
+            return;
+          }
+          if (s.pomodoro.remainingSec > 0) {
+            Store.update(st => { st.pomodoro.remainingSec -= 1; });
+            const disp = document.getElementById("pom-display");
+            if (disp) {
+              const rem = Store.get().pomodoro.remainingSec;
+              disp.textContent = `${String(Math.floor(rem / 60)).padStart(2, "0")}:${String(rem % 60).padStart(2, "0")}`;
+            }
+          } else {
+            Store.update(st => {
+              st.pomodoro.running = false;
+              st.pomodoro.sessionsDone += 1;
+              st.pomodoro.totalFocusMin += st.pomodoro.durationMin;
+              st.pomodoro.remainingSec = st.pomodoro.durationMin * 60;
+            });
+            clearInterval(pomInterval);
+            pomInterval = null;
+            toast("🎉 Focus sprint complete!");
+            render(true);
+          }
+        }, 1000);
+      }
+    } else if (pomInterval) {
+      clearInterval(pomInterval);
+      pomInterval = null;
+    }
+    render(true);
+  }
+
+  /* ================= ROUTER ================= */
+  function render(preserveScroll = false) {
+    const prevScroll = viewport.scrollTop;
+    const factory = Screens[currentRoute] || Screens.home;
+    const view = factory(currentParams);
+
+    viewport.innerHTML = view.html;
+    renderSidebar(view.activeTab || currentRoute, Boolean(view.hideNav));
+    renderMobileNav(view.activeTab || currentRoute, Boolean(view.hideNav));
+
+    if (view.bind) view.bind(viewport, api);
+    viewport.scrollTop = preserveScroll ? prevScroll : 0;
+  }
+
+  function navigate(route, params = {}, preserveScroll = false) {
+    currentRoute = route;
+    currentParams = params;
+    render(preserveScroll);
+  }
+
+  const api = { navigate, render, toast, openModal, closeModal, toggleTheme, toggleAssistant, togglePomodoro };
+
+  // Live Status Clock
+  function tickClock() {
+    const d = new Date();
+    if (statusTime) statusTime.textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+  tickClock();
+  setInterval(tickClock, 30000);
+
+  // Floating Studio Controls (Desktop)
+  document.getElementById("btn-ctrl-theme")?.addEventListener("click", () => {
+    toggleTheme();
+    render(true);
+  });
+  document.getElementById("btn-ctrl-assistant")?.addEventListener("click", () => toggleAssistant());
+  document.getElementById("btn-ctrl-mode")?.addEventListener("click", () => {
+    Store.update(s => { s.mobilePreview = !s.mobilePreview; });
+    applyMobilePreview();
+    toast(Store.get().mobilePreview ? "Mobile Frame Preview" : "Desktop Full App");
+  });
+
+  applyTheme();
+  applyMobilePreview();
+  render();
+})();

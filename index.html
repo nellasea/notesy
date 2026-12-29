@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Notesy — Day Planner & Student Life Workspace</title>
+  <!-- iOS & Android PWA Standalone App Config -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Notesy" />
+  <meta name="theme-color" content="#f7f5fa" id="meta-theme-color" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=12" />
+  <link rel="icon" type="image/png" sizes="256x256" href="icons/notesy-logo.png?v=12" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles/tokens.css?v=15" />
+  <link rel="stylesheet" href="styles/app.css?v=30" />
+</head>
+<body>
+  <!-- Luminous Ambient Mesh Backdrop (Shines in Berry Glass Dark & Soft Pastel Light) -->
+  <div class="ambient-backdrop" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+  </div>
+
+  <!-- Main Adaptive Stage (Desktop Full App by default, toggleable to Mobile Preview) -->
+  <div class="app-stage" id="app-stage">
+    <div class="app-frame" id="app-frame">
+      <!-- Simulated iOS Status Bar (visible only in Mobile Preview mode) -->
+      <div class="ios-status-bar" id="ios-status-bar">
+        <span class="status-time" id="status-time">9:41</span>
+        <div class="dynamic-island" aria-hidden="true">
+          <span class="island-camera"></span>
+        </div>
+        <div class="status-indicators" aria-hidden="true">
+          <svg width="66" height="13" viewBox="0 0 66 13" fill="none">
+            <rect x="0" y="8" width="2.8" height="5" rx="1" fill="currentColor" />
+            <rect x="4.5" y="5.8" width="2.8" height="7.2" rx="1" fill="currentColor" />
+            <rect x="9" y="3.4" width="2.8" height="9.6" rx="1" fill="currentColor" />
+            <rect x="13.5" y="1" width="2.8" height="12" rx="1" fill="currentColor" />
+            <path d="M22 4.8C24.8 2.6 28.6 2.6 31.4 4.8M24.2 7.4C25.8 6.1 27.6 6.1 29.2 7.4M26.7 10.2h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            <rect x="38" y="1.5" width="22" height="10" rx="3" stroke="currentColor" stroke-width="1.3" />
+            <rect x="40" y="3.5" width="16.5" height="6" rx="1.5" fill="currentColor" />
+            <rect x="61.5" y="4.5" width="2" height="4" rx="1" fill="currentColor" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Adaptive Workspace Shell -->
+      <div class="workspace-shell" id="workspace-shell">
+        <!-- Desktop Translucent Glass Sidebar (Contoh 1 style) -->
+        <aside class="desktop-sidebar" id="desktop-sidebar" aria-label="Workspace Navigation"></aside>
+
+        <!-- Center Scrollable Screen Viewport -->
+        <main class="app-viewport" id="app-viewport"></main>
+
+        <!-- Slide-Over / Docked Smart Assistant Panel (Contoh 6 "Ask it" style) -->
+        <aside class="assistant-panel" id="assistant-panel" aria-label="Notesy Assistant" aria-hidden="true"></aside>
+      </div>
+
+      <!-- Mobile Floating Glass Bottom Nav Pill -->
+      <nav class="bottom-nav-wrap" id="bottom-nav-wrap" aria-label="Primary Navigation"></nav>
+
+      <!-- Modal Sheet Root -->
+      <div class="modal-root" id="modal-root" aria-hidden="true"></div>
+
+      <!-- Toast Feedback -->
+      <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+      <!-- iOS Home Indicator (Mobile Preview only) -->
+      <div class="home-indicator-wrap" aria-hidden="true">
+        <div class="home-indicator"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exit Mobile Preview Pill (only visible when Mobile Preview is active on desktop) -->
+  <div class="mobile-exit-bar" id="mobile-exit-bar">
+    <button class="ctrl-pill" id="btn-ctrl-theme" title="Switch Daylight / Berry Glass Theme">
+      <span class="ctrl-icon" id="ctrl-theme-icon"></span>
+      <span id="ctrl-theme-label">Berry Glass</span>
+    </button>
+    <button class="ctrl-pill" id="btn-ctrl-mode" title="Return to Desktop Full App">
+      <span id="ctrl-mode-label">Desktop App</span>
+    </button>
+  </div>
+
+  <script defer src="js/icons.js?v=24"></script>
+  <script defer src="js/store.js?v=16"></script>
+  <script defer src="js/flashcard-importer.js?v=27"></script>
+  <script defer src="js/screens/auth.js?v=9"></script>
+  <script defer src="js/screens/home.js?v=16"></script>
+  <script defer src="js/screens/workspaces.js?v=32"></script>
+  <script defer src="js/screens/social.js?v=9"></script>
+  <script defer src="js/app.js?v=9"></script>
+</body>
+</html>

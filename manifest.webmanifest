@@ -1,0 +1,25 @@
+{
+  "name": "Notesy — Life & Study Workspace",
+  "short_name": "Notesy",
+  "description": "Journaling, course schedules, habit tracker, and personal finance in one modern workspace.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fdf7f9",
+  "theme_color": "#fdf7f9",
+  "icons": [
+    {
+      "src": "icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
