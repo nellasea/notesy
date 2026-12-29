@@ -35,6 +35,8 @@ window.Notesy.Screens = window.Notesy.Screens || {};
 
     const allStickers = ["✨", "🌷", "💧", "📚", "🔥", "🧘‍♀️", "🍓", "💻", "🌙", "🏅", "☕", "🎯"];
     const deadlines = state.deadlines || [];
+    const dlAreaFilter = ci.dlAreaFilter || "Semua";
+    const visibleDeadlines = dlAreaFilter === "Semua" ? deadlines : deadlines.filter(d => d.area === dlAreaFilter);
     const activeDeadlines = deadlines.filter(d => !d.done);
     const closedDone = (ci.closingChecklist || []).filter(c => c.done).length;
 
@@ -94,7 +96,8 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                 `).join("")}
               </div>
 
-              <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap;">
+                <button class="pill-btn brand" id="ci-add-plan-item" style="font-size:11.5px;">${Icons.get("plus", 13)} Tambah Aktivitas</button>
                 <button class="pill-btn" id="ci-reset-mode" style="font-size:11.5px;">${Icons.get("refresh", 13)} Reset checklist hari ini</button>
               </div>
             </div>
@@ -112,11 +115,11 @@ window.Notesy.Screens = window.Notesy.Screens || {};
 
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
                   <div class="grade-slider-row">
-                    <div><span>Energi Pagi</span><strong>${ci.energy}/5</strong></div>
+                    <div><span>Energi Pagi</span><strong id="ci-energy-val">${ci.energy}/5</strong></div>
                     <input type="range" id="ci-energy-sl" min="1" max="5" value="${ci.energy}" />
                   </div>
                   <div class="grade-slider-row">
-                    <div><span>Mood</span><strong>${ci.moodScore}/5</strong></div>
+                    <div><span>Mood</span><strong id="ci-mood-val">${ci.moodScore}/5</strong></div>
                     <input type="range" id="ci-mood-sl" min="1" max="5" value="${ci.moodScore}" />
                   </div>
                 </div>
@@ -178,9 +181,14 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             <h2>Coming Up — Task Tracker 2027 (${activeDeadlines.length} aktif)</h2>
             <button class="section-link" id="ci-add-dl-inline">+ Tambah tugas / deadline</button>
           </div>
+          <div class="chip-scroll" style="margin-bottom:10px;">
+            ${["Semua", "Kuliah", "Proyek", "Administrasi", "Personal"].map(a => `
+              <button class="chip ${dlAreaFilter === a ? "active" : ""}" data-dl-filter="${a}">${a}</button>
+            `).join("")}
+          </div>
           <div class="card">
             <div style="display:flex;flex-direction:column;gap:10px;">
-              ${deadlines.map(dl => `
+              ${visibleDeadlines.length ? visibleDeadlines.map(dl => `
                 <div class="dl-row ${dl.done ? "is-done" : ""}">
                   <button type="button" class="check-box ${dl.done ? "checked" : ""}" data-dl-toggle="${dl.id}">${Icons.get("check", 12, 2.8)}</button>
                   <div style="flex:1;min-width:0;">
@@ -201,7 +209,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                     <button type="button" data-dl-del="${dl.id}" style="display:block;margin-left:auto;margin-top:6px;font-size:11px;color:var(--text-muted);">Hapus</button>
                   </div>
                 </div>
-              `).join("")}
+              `).join("") : `<p style="font-size:12.5px;color:var(--text-secondary);text-align:center;padding:14px;">Belum ada deadline di area "${esc(dlAreaFilter)}".</p>`}
             </div>
           </div>
         </div>
@@ -228,6 +236,33 @@ window.Notesy.Screens = window.Notesy.Screens || {};
           });
         });
 
+        el.querySelector("#ci-add-plan-item").addEventListener("click", () => {
+          app.openModal(`
+            <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Tambah Aktivitas ke ${esc(activeMeta.title)}</h3>
+            <form id="ci-add-form">
+              <div class="field-group"><label class="field-label">Jam / Waktu</label><div class="field-input-wrap"><input id="ci-new-time" placeholder="e.g. 20.00–20.30" value="20.00" required /></div></div>
+              <div class="field-group"><label class="field-label">Aktivitas</label><div class="field-input-wrap"><input id="ci-new-text" placeholder="e.g. Review flashcards 15 menit" required /></div></div>
+              <button type="submit" class="btn-primary">Simpan Aktivitas</button>
+            </form>
+          `, (mEl) => {
+            mEl.querySelector("#ci-add-form").addEventListener("submit", e => {
+              e.preventDefault();
+              Store.update(s => {
+                const list = s.checkin.plans[s.checkin.mode] || [];
+                list.push({
+                  id: "ci" + Date.now(),
+                  time: mEl.querySelector("#ci-new-time").value.trim() || "Fleksibel",
+                  text: mEl.querySelector("#ci-new-text").value.trim(),
+                  done: false
+                });
+              });
+              app.closeModal();
+              app.toast("✨ Aktivitas ditambahkan!");
+              app.render(true);
+            });
+          });
+        });
+
         el.querySelector("#ci-reset-mode").addEventListener("click", () => {
           Store.update(s => {
             (s.checkin.plans[s.checkin.mode] || []).forEach(x => { x.done = false; });
@@ -239,13 +274,24 @@ window.Notesy.Screens = window.Notesy.Screens || {};
         el.querySelector("#ci-focus-inp").addEventListener("input", (e) => {
           Store.update(s => { s.checkin.dayFocus = e.target.value; });
         });
-        el.querySelector("#ci-energy-sl").addEventListener("change", (e) => {
+        const enSl = el.querySelector("#ci-energy-sl");
+        const enVal = el.querySelector("#ci-energy-val");
+        enSl.addEventListener("input", (e) => { if (enVal) enVal.textContent = `${e.target.value}/5`; });
+        enSl.addEventListener("change", (e) => {
           Store.update(s => { s.checkin.energy = Number(e.target.value); });
-          app.render(true);
         });
-        el.querySelector("#ci-mood-sl").addEventListener("change", (e) => {
+        const moSl = el.querySelector("#ci-mood-sl");
+        const moVal = el.querySelector("#ci-mood-val");
+        moSl.addEventListener("input", (e) => { if (moVal) moVal.textContent = `${e.target.value}/5`; });
+        moSl.addEventListener("change", (e) => {
           Store.update(s => { s.checkin.moodScore = Number(e.target.value); });
-          app.render(true);
+        });
+
+        el.querySelectorAll("[data-dl-filter]").forEach(ch => {
+          ch.addEventListener("click", () => {
+            Store.update(s => { s.checkin.dlAreaFilter = ch.dataset.dlFilter; });
+            app.render(true);
+          });
         });
 
         el.querySelectorAll("[data-tp-toggle]").forEach(row => {
@@ -540,12 +586,17 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             </div>
           ` : `
             <!-- Vision Board (Video 1) -->
-            <div class="card" style="margin-bottom:14px;">
+            <div class="card" style="margin-bottom:12px;">
               <strong style="font-size:15px;display:block;margin-bottom:4px;">2027 Vision Board</strong>
               <p style="font-size:12px;color:var(--text-secondary);">Kumpulan impian & afirmasi visual untuk Career, Health, Money, Academic, Travel & Personal.</p>
             </div>
+            <div class="chip-scroll" style="margin-bottom:12px;">
+              ${["All", "Career", "Academic", "Money", "Health", "Travel", "Personal"].map(f => `
+                <button class="chip ${(g.visionFilter || "All") === f ? "active" : ""}" data-vb-filter="${f}">${f}</button>
+              `).join("")}
+            </div>
             <div class="vision-grid">
-              ${g.visionBoard.map(v => `
+              ${(g.visionFilter && g.visionFilter !== "All" ? g.visionBoard.filter(v => v.folder === g.visionFilter) : g.visionBoard).map(v => `
                 <div class="vision-card" style="background:${v.gradient};">
                   <div style="display:flex;justify-content:space-between;align-items:center;">
                     <span class="vision-folder">${esc(v.folder)}</span>
@@ -567,6 +618,12 @@ window.Notesy.Screens = window.Notesy.Screens || {};
         el.querySelectorAll("[data-gtab]").forEach(b => {
           b.addEventListener("click", () => {
             Store.update(s => { s.goals2027.tab = b.dataset.gtab; });
+            app.render(true);
+          });
+        });
+        el.querySelectorAll("[data-vb-filter]").forEach(b => {
+          b.addEventListener("click", () => {
+            Store.update(s => { s.goals2027.visionFilter = b.dataset.vbFilter; });
             app.render(true);
           });
         });

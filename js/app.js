@@ -442,6 +442,7 @@
             });
             clearInterval(pomInterval);
             pomInterval = null;
+            window.Notesy.Motion?.burst(window.innerWidth / 2, window.innerHeight * 0.3, "gold", 34);
             toast("🎉 Focus sprint complete!");
             render(true);
           }
@@ -455,7 +456,12 @@
   }
 
   /* ================= ROUTER ================= */
+  let cleanupCurrent = null;
   function render(preserveScroll = false) {
+    if (typeof cleanupCurrent === "function") {
+      try { cleanupCurrent(); } catch (_) {}
+      cleanupCurrent = null;
+    }
     const prevScroll = viewport.scrollTop;
     const factory = Screens[currentRoute] || Screens.home;
     const view = factory(currentParams);
@@ -464,8 +470,16 @@
     renderSidebar(view.activeTab || currentRoute, Boolean(view.hideNav));
     renderMobileNav(view.activeTab || currentRoute, Boolean(view.hideNav));
 
-    if (view.bind) view.bind(viewport, api);
+    if (view.bind) {
+      const maybeCleanup = view.bind(viewport, api);
+      if (typeof maybeCleanup === "function") cleanupCurrent = maybeCleanup;
+    }
     viewport.scrollTop = preserveScroll ? prevScroll : 0;
+
+    if (window.Notesy.Motion) {
+      if (!preserveScroll) window.Notesy.Motion.animateEntrance(viewport);
+      else window.Notesy.Motion.attachTilt(viewport);
+    }
   }
 
   function navigate(route, params = {}, preserveScroll = false) {
@@ -496,6 +510,7 @@
     toast(Store.get().mobilePreview ? "Mobile Frame Preview" : "Desktop Full App");
   });
 
+  window.Notesy.Motion?.init();
   applyTheme();
   applyMobilePreview();
   render();

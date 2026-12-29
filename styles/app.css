@@ -2905,3 +2905,171 @@ body.mobile-preview .toast-container { bottom: 92px; }
   .room-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
+/* ================= INTERACTIVE MOTION & MICRO-ANIMATIONS ================= */
+@keyframes fxScreenEnter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fxStaggerIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes fxRippleAnim {
+  from { transform: scale(0); opacity: 0.42; }
+  to { transform: scale(1.15); opacity: 0; }
+}
+@keyframes checkPop {
+  0% { transform: scale(0.72); }
+  55% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+@keyframes jarShake {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(-16deg) scale(1.14); }
+  40% { transform: rotate(16deg) scale(1.14); }
+  60% { transform: rotate(-12deg) scale(1.1); }
+  80% { transform: rotate(10deg) scale(1.06); }
+}
+@keyframes slipReveal {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes breatheHalo {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(228, 125, 142, 0.42); }
+  45% { transform: scale(1.13); box-shadow: 0 0 0 18px rgba(228, 125, 142, 0); }
+  75% { transform: scale(1.06); box-shadow: 0 0 0 8px rgba(228, 125, 142, 0.14); }
+}
+@keyframes plantSway {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3.5deg); }
+}
+@keyframes plantBloom {
+  0% { transform: scale(0.75); }
+  50% { transform: scale(1.14); box-shadow: 0 0 22px rgba(94, 145, 125, 0.35); }
+  100% { transform: scale(1); }
+}
+@keyframes liquidShimmer {
+  0%, 100% { transform: translateX(-6%) scaleY(1); }
+  50% { transform: translateX(6%) scaleY(1.15); }
+}
+@keyframes letterUnfurl {
+  from { opacity: 0; transform: translateY(12px) rotateX(-12deg); }
+  to { opacity: 1; transform: translateY(0) rotateX(0deg); }
+}
+
+.fx-screen-enter {
+  animation: fxScreenEnter 0.32s var(--ease-spring) both;
+}
+.fx-stagger-item {
+  animation: fxStaggerIn 0.42s var(--ease-spring) both;
+}
+
+.fx-ripple-host {
+  overflow: hidden;
+}
+.fx-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(228, 125, 142, 0.25) 65%, transparent 100%);
+  pointer-events: none;
+  transform: scale(0);
+  animation: fxRippleAnim 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  z-index: 4;
+}
+
+.check-box.checked {
+  animation: checkPop 0.32s var(--ease-bounce);
+}
+.fx-jar-shake {
+  animation: jarShake 0.55s var(--ease-spring);
+}
+.fx-slip-reveal {
+  animation: slipReveal 0.38s var(--ease-spring);
+}
+.fx-breathing {
+  animation: breatheHalo 4.8s ease-in-out infinite;
+}
+.garden-slot.grown .garden-icon {
+  display: inline-block;
+  animation: plantSway 3.4s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+.garden-slot.fx-bloom {
+  animation: plantBloom 0.55s var(--ease-bounce);
+}
+.fx-letter-paper {
+  animation: letterUnfurl 0.42s var(--ease-spring);
+  transform-origin: top center;
+}
+
+.glass-liquid::before {
+  animation: liquidShimmer 3.2s ease-in-out infinite;
+}
+.jar-fill::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: -12%;
+  width: 124%;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.48);
+  animation: liquidShimmer 3.6s ease-in-out infinite;
+}
+
+.btn-primary,
+.pill-btn,
+.kpi-card,
+.ws-card,
+.mode-card,
+.life-os-card,
+.medal-card,
+.sticker-btn,
+.nospend-dot,
+.score-dot {
+  transition: transform 0.22s var(--ease-spring), box-shadow 0.22s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.btn-primary:active,
+.pill-btn:active,
+.mode-card:active,
+.life-os-card:active,
+.kpi-card:active {
+  transform: scale(0.97);
+}
+.envelope-card {
+  will-change: transform;
+}
+.envelope-card:hover .envelope-seal {
+  display: inline-block;
+  transform: scale(1.16) rotate(-6deg);
+  transition: transform 0.25s var(--ease-bounce);
+}
+.vision-card {
+  transition: transform 0.22s var(--ease-spring), box-shadow 0.22s ease;
+  will-change: transform;
+}
+.vision-card:hover {
+  box-shadow: var(--shadow-hover);
+}
+.bar-fill {
+  transition: width 0.48s var(--ease-spring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-screen-enter,
+  .fx-stagger-item,
+  .fx-ripple,
+  .check-box.checked,
+  .fx-jar-shake,
+  .fx-slip-reveal,
+  .fx-breathing,
+  .garden-slot.grown .garden-icon,
+  .garden-slot.fx-bloom,
+  .fx-letter-paper,
+  .glass-liquid::before,
+  .jar-fill::before {
+    animation: none !important;
+  }
+}
+
+
