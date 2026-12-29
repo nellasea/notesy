@@ -118,7 +118,24 @@ body.mobile-preview .app-frame {
 [data-theme="dark"].mobile-preview .app-frame {
   background: linear-gradient(155deg, #27091b 0%, #461030 50%, #1a0613 100%);
 }
-body.mobile-preview .desktop-sidebar { display: none !important; }
+body.mobile-preview .mobile-topbar { display: flex !important; }
+body.mobile-preview .desktop-sidebar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 268px;
+  max-width: 82%;
+  z-index: 52;
+  background: var(--bg-glass-strong);
+  transform: translateX(-108%);
+  transition: transform 0.28s var(--ease-spring);
+  box-shadow: 16px 0 42px rgba(18, 3, 9, 0.36);
+}
+body.mobile-preview .desktop-sidebar.drawer-open {
+  transform: translateX(0);
+}
+body.mobile-preview .sb-close-btn { display: grid !important; }
 body.mobile-preview .ios-status-bar { display: flex !important; }
 body.mobile-preview .home-indicator-wrap { display: flex !important; }
 body.mobile-preview .bottom-nav-wrap { display: block !important; }
@@ -134,7 +151,16 @@ body.mobile-preview .assistant-panel {
   inset: 0;
   width: 100%;
   border-left: none;
-  z-index: 55;
+  z-index: 56;
+  transform: translateY(105%);
+  pointer-events: none;
+  visibility: hidden;
+  transition: transform 0.28s var(--ease-spring), visibility 0.28s;
+}
+body.mobile-preview .assistant-panel.open {
+  transform: translateY(0);
+  pointer-events: auto;
+  visibility: visible;
 }
 
 /* ================= DESKTOP GLASS SIDEBAR (Contoh 1) ================= */
@@ -160,7 +186,65 @@ body.mobile-preview .assistant-panel {
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 4px 8px 10px;
+  padding: 4px 4px 10px 8px;
+}
+.sb-close-btn {
+  display: none;
+  margin-left: auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* Mobile Top Header Bar & Drawer Scrim (Hidden on Desktop) */
+.mobile-topbar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  flex-shrink: 0;
+  background: var(--bg-glass-strong);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border-bottom: 1px solid var(--border-subtle);
+  z-index: 25;
+}
+.mobile-topbar.hidden { display: none !important; }
+.mobile-brand-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-primary);
+}
+.mobile-mini-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #5B000A;
+  flex-shrink: 0;
+}
+
+.sidebar-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 48;
+  background: rgba(20, 4, 10, 0.52);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+.sidebar-scrim.open {
+  opacity: 1;
+  pointer-events: auto;
 }
 .sb-logo {
   width: 42px;
@@ -2264,7 +2348,7 @@ textarea::placeholder {
 
 /* ================= AUTH SPLIT (Contoh 6!) ================= */
 .auth-split {
-  min-height: 100%;
+  min-height: 100vh;
   display: grid;
   grid-template-columns: 1fr 1.1fr;
 }
@@ -2410,9 +2494,32 @@ body.mobile-preview .toast-container { bottom: 92px; }
 }
 
 /* ================= RESPONSIVE MOBILE BREAKPOINT ================= */
+@media (min-width: 921px) {
+  body:not(.mobile-preview) .sidebar-scrim { display: none !important; }
+}
+
 @media (max-width: 920px) {
-  .desktop-sidebar,
   .mobile-exit-bar { display: none !important; }
+  .mobile-topbar { display: flex; }
+  .desktop-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 274px;
+    max-width: 84vw;
+    z-index: 62;
+    background: var(--bg-glass-strong);
+    padding-top: calc(18px + env(safe-area-inset-top));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translateX(-108%);
+    transition: transform 0.28s var(--ease-spring);
+    box-shadow: 18px 0 44px rgba(18, 3, 9, 0.38);
+  }
+  .desktop-sidebar.drawer-open { transform: translateX(0); }
+  .sidebar-scrim { position: fixed; z-index: 58; }
+  .sb-close-btn { display: grid; }
+  #sb-toggle-mobile { display: none !important; }
   .toast-container { bottom: 94px; }
   .bottom-nav-wrap { display: block; }
   .screen { padding: 14px 16px calc(108px + env(safe-area-inset-bottom)); }
@@ -2427,11 +2534,18 @@ body.mobile-preview .toast-container { bottom: 92px; }
     position: fixed;
     inset: 0;
     width: 100% !important;
-    transform: translateY(100%);
-    transition: transform 0.3s var(--ease-spring);
+    z-index: 66;
+    transform: translateY(105%);
+    pointer-events: none;
+    visibility: hidden;
+    transition: transform 0.3s var(--ease-spring), visibility 0.3s;
     border-left: none;
   }
-  .assistant-panel.open { transform: translateY(0); }
+  .assistant-panel.open {
+    transform: translateY(0);
+    pointer-events: auto;
+    visibility: visible;
+  }
   .modal-root { align-items: flex-end; padding: 0; }
   .modal-sheet { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 }

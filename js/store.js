@@ -657,16 +657,35 @@ window.Notesy.Store = (() => {
   }
 
   let state = load();
+  let cloudHooks = [];
 
-  function save() {
+  function onExternalSync(fn) {
+    cloudHooks.push(fn);
+  }
+
+  function save(opts = {}) {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    if (!opts.skipCloudPush && window.Notesy.Cloud) {
+      window.Notesy.Cloud.schedulePush();
+    }
   }
 
   function get() { return state; }
 
-  function update(mutator) {
+  function update(mutator, opts = {}) {
     mutator(state);
-    save();
+    save(opts);
+  }
+
+  function replaceFromCloud(remoteState, authUser) {
+    const merged = deepMergeDefaults(defaultData(), remoteState);
+    merged.pomodoro.running = false;
+    merged.loggedIn = true;
+    merged.mobilePreview = state.mobilePreview;
+    if (authUser?.email) merged.user.email = authUser.email;
+    state = merged;
+    save({ skipCloudPush: true });
+    cloudHooks.forEach(fn => { try { fn(state); } catch (_) {} });
   }
 
   function reset() {
@@ -787,7 +806,7 @@ window.Notesy.Store = (() => {
   }
 
   return {
-    get, update, reset,
+    get, update, reset, replaceFromCloud, onExternalSync,
     formatIDR, formatShortIDR, formatHour,
     getHabitStats, getFinanceSummary,
     planMyDay, getTimelineItems

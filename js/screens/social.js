@@ -204,11 +204,15 @@ window.Notesy.Screens.editor = (params = {}) => {
 
 /* 2. ACCOUNT & PROFILE (Contoh 6 Account Banner + Planning Hours + Dual Theme Picker!) */
 window.Notesy.Screens.profile = () => {
-  const { Icons, Store } = window.Notesy;
+  const { Icons, Store, Cloud } = window.Notesy;
   const state = Store.get();
+  const cloud = Cloud ? Cloud.getStatus() : { signedIn: false, status: "local" };
   const isDark = state.theme === "dark";
   const initials = state.user.name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
   const spanHours = Math.max(1, (state.preferences.planEnd || 21) - (state.preferences.planStart || 8));
+  const syncBadgeLabel = cloud.signedIn
+    ? (cloud.status === "syncing" ? "Syncing..." : cloud.status === "error" ? "Sync error" : "Synced ✓")
+    : "Local only";
 
   return {
     activeTab: "profile",
@@ -275,8 +279,33 @@ window.Notesy.Screens.profile = () => {
             </div>
           </div>
 
-          <!-- Right: Preferences & Actions -->
+          <!-- Right: Cloud Sync, Preferences & Actions -->
           <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="card">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <strong style="font-size:15px;">Supabase Cloud Database</strong>
+                <span class="ws-tag" style="margin:0;">${syncBadgeLabel}</span>
+              </div>
+              ${cloud.signedIn ? `
+                <p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">
+                  Connected as <strong>${cloud.user.email}</strong>. Changes auto-sync in real time across laptop & phone.
+                </p>
+                ${cloud.error ? `<p style="font-size:11.5px;color:var(--rose-600);margin-bottom:10px;">${cloud.error}</p>` : ""}
+                <div style="display:flex;gap:8px;">
+                  <button class="pill-btn brand" id="btn-cloud-sync-now" style="flex:1;">${Icons.get("refresh", 13)} Sync Now</button>
+                  <button class="pill-btn" id="btn-cloud-signout">Sign Out</button>
+                </div>
+              ` : `
+                <p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">
+                  Sign in or create a free cloud account so your Notesy schedule, flashcards, habits & notes stay synced between laptop and phone.
+                </p>
+                <div style="display:flex;gap:8px;">
+                  <button class="pill-btn brand" id="btn-cloud-login" style="flex:1;">Sign In</button>
+                  <button class="pill-btn" id="btn-cloud-signup" style="flex:1;">Create Account</button>
+                </div>
+              `}
+            </div>
+
             <div class="card">
               <strong style="font-size:15px;display:block;margin-bottom:12px;">Preferences</strong>
 
@@ -350,6 +379,19 @@ window.Notesy.Screens.profile = () => {
         });
       });
 
+      el.querySelector("#btn-cloud-login")?.addEventListener("click", () => app.navigate("login"));
+      el.querySelector("#btn-cloud-signup")?.addEventListener("click", () => app.navigate("signup"));
+      el.querySelector("#btn-cloud-sync-now")?.addEventListener("click", async () => {
+        app.toast("Syncing with Supabase...");
+        const ok = await Cloud.pushNow();
+        app.toast(ok ? "☁️ Workspace synced to Supabase!" : "Sync failed — check connection");
+        app.render(true);
+      });
+      el.querySelector("#btn-cloud-signout")?.addEventListener("click", async () => {
+        await Cloud.signOut();
+        app.toast("Disconnected from cloud (Local mode)");
+        app.render(true);
+      });
       el.querySelector("#btn-export-json")?.addEventListener("click", () => {
         const blob = new Blob([JSON.stringify(Store.get(), null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
@@ -384,8 +426,9 @@ window.Notesy.Screens.profile = () => {
         app.toast("Demo data restored!");
         app.render(true);
       });
-      el.querySelector("#btn-logout").addEventListener("click", () => {
-        Store.update(s => { s.loggedIn = false; });
+      el.querySelector("#btn-logout").addEventListener("click", async () => {
+        if (Cloud) await Cloud.signOut();
+        Store.update(s => { s.loggedIn = false; }, { skipCloudPush: true });
         app.toast("Signed out of Notesy");
         app.navigate("login");
       });

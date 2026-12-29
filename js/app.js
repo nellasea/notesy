@@ -4,6 +4,8 @@
 
   const viewport = document.getElementById("app-viewport");
   const sidebar = document.getElementById("desktop-sidebar");
+  const mobileTopbar = document.getElementById("mobile-topbar");
+  const sidebarScrim = document.getElementById("sidebar-scrim");
   const navWrap = document.getElementById("bottom-nav-wrap");
   const assistantEl = document.getElementById("assistant-panel");
   const modalRoot = document.getElementById("modal-root");
@@ -13,13 +15,28 @@
   let currentRoute = Store.get().loggedIn ? "home" : "welcome";
   let currentParams = {};
   let assistantOpen = false;
+  let drawerOpen = false;
   let pomInterval = null;
+
+  function setDrawer(open) {
+    drawerOpen = Boolean(open);
+    if (drawerOpen && sidebar) sidebar.scrollTop = 0;
+    sidebar?.classList.toggle("drawer-open", drawerOpen);
+    sidebarScrim?.classList.toggle("open", drawerOpen);
+    sidebarScrim?.setAttribute("aria-hidden", String(!drawerOpen));
+  }
+
+  sidebarScrim?.addEventListener("click", () => setDrawer(false));
 
   function applyTheme() {
     const state = Store.get();
     const pal = state.accentPalette;
     if (pal && pal !== "default" && window.Notesy.Themes) {
       window.Notesy.Themes.applyPalette(pal);
+      const appliedMode = document.documentElement.dataset.theme || "light";
+      if (state.theme !== appliedMode) {
+        Store.update(s => { s.theme = appliedMode; }, { skipCloudPush: true });
+      }
     } else {
       const theme = state.theme || "light";
       document.documentElement.dataset.theme = theme;
@@ -163,6 +180,7 @@
           <strong>My 2027</strong>
           <span>Notesy • Planner & OS</span>
         </div>
+        <button type="button" class="sb-close-btn" id="sb-close-drawer" aria-label="Close Menu">${Icons.get("close", 16)}</button>
       </div>
 
       <nav class="sb-nav">${renderNavList(timeViews)}</nav>
@@ -216,7 +234,7 @@
           <div class="avatar-circle" style="width:32px;height:32px;font-size:11.5px;">${initials}</div>
           <div style="min-width:0;flex:1;">
             <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${state.user.name}</strong>
-            <span>Account & Backup</span>
+            <span>${window.Notesy.Cloud?.getStatus().signedIn ? "☁️ Cloud Synced" : "Account, Cloud & Backup"}</span>
           </div>
         </button>
       </div>
@@ -224,6 +242,7 @@
 
     sidebar.querySelectorAll("[data-sb-nav]").forEach(btn => {
       btn.addEventListener("click", () => {
+        setDrawer(false);
         const dest = btn.dataset.sbNav;
         const sub = btn.dataset.sbSub;
         if (sub) {
@@ -237,15 +256,60 @@
         navigate(dest);
       });
     });
-    sidebar.querySelector("#sb-open-ai")?.addEventListener("click", () => toggleAssistant(true));
-    sidebar.querySelector("#sb-open-colors")?.addEventListener("click", () => window.Notesy.Themes?.openColorsModal(api));
-    sidebar.querySelector("#sb-open-cover")?.addEventListener("click", () => window.Notesy.Themes?.openCoverModal(api));
+    sidebar.querySelector("#sb-close-drawer")?.addEventListener("click", () => setDrawer(false));
+    sidebar.querySelector("#sb-open-ai")?.addEventListener("click", () => {
+      setDrawer(false);
+      toggleAssistant(true);
+    });
+    sidebar.querySelector("#sb-open-colors")?.addEventListener("click", () => {
+      setDrawer(false);
+      window.Notesy.Themes?.openColorsModal(api);
+    });
+    sidebar.querySelector("#sb-open-cover")?.addEventListener("click", () => {
+      setDrawer(false);
+      window.Notesy.Themes?.openCoverModal(api);
+    });
     sidebar.querySelector("#sb-toggle-theme")?.addEventListener("click", () => { toggleTheme(); render(true); });
     sidebar.querySelector("#sb-toggle-mobile")?.addEventListener("click", () => {
-      Store.update(s => { s.mobilePreview = true; });
+      setDrawer(false);
+      Store.update(s => { s.mobilePreview = !s.mobilePreview; });
       applyMobilePreview();
-      toast("Mobile Frame Preview");
+      toast(Store.get().mobilePreview ? "Mobile Frame Preview" : "Desktop Full App");
     });
+  }
+
+  /* ================= MOBILE TOP BAR (Hamburger Drawer Trigger!) ================= */
+  function renderMobileTopbar(hidden) {
+    if (!mobileTopbar) return;
+    if (hidden) {
+      mobileTopbar.classList.add("hidden");
+      return;
+    }
+    mobileTopbar.classList.remove("hidden");
+    const isDark = Store.get().theme === "dark";
+    mobileTopbar.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button type="button" class="icon-btn" id="mob-open-menu" style="width:36px;height:36px;border-radius:11px;" aria-label="Open Navigation Menu">
+          ${Icons.get("menu", 18, 2.2)}
+        </button>
+        <button type="button" class="mobile-brand-trigger" id="mob-brand-home">
+          <span class="mobile-mini-logo">${Icons.logoMark(30)}</span>
+          <strong style="font-size:15px;font-weight:700;letter-spacing:-0.2px;">Notesy</strong>
+        </button>
+      </div>
+      <div style="display:flex;align-items:center;gap:7px;">
+        <button type="button" class="icon-btn" id="mob-theme-btn" style="width:36px;height:36px;border-radius:11px;" aria-label="Toggle Theme">
+          ${Icons.get(isDark ? "sun" : "moon", 16)}
+        </button>
+        <button type="button" class="pill-btn brand" id="mob-ai-btn" style="padding:7px 11px;font-size:11.5px;">
+          ${Icons.get("sparkle", 13)} Ask
+        </button>
+      </div>
+    `;
+    mobileTopbar.querySelector("#mob-open-menu")?.addEventListener("click", () => setDrawer(true));
+    mobileTopbar.querySelector("#mob-brand-home")?.addEventListener("click", () => navigate("home"));
+    mobileTopbar.querySelector("#mob-theme-btn")?.addEventListener("click", () => { toggleTheme(); render(true); });
+    mobileTopbar.querySelector("#mob-ai-btn")?.addEventListener("click", () => toggleAssistant(true));
   }
 
   /* ================= MOBILE GLASS BOTTOM NAV ================= */
@@ -528,6 +592,7 @@
 
     viewport.innerHTML = view.html;
     renderSidebar(view.activeTab || currentRoute, Boolean(view.hideNav));
+    renderMobileTopbar(Boolean(view.hideNav));
     renderMobileNav(view.activeTab || currentRoute, Boolean(view.hideNav));
 
     if (view.bind) {
@@ -565,6 +630,7 @@
   });
   document.getElementById("btn-ctrl-assistant")?.addEventListener("click", () => toggleAssistant());
   document.getElementById("btn-ctrl-mode")?.addEventListener("click", () => {
+    setDrawer(false);
     Store.update(s => { s.mobilePreview = !s.mobilePreview; });
     applyMobilePreview();
     toast(Store.get().mobilePreview ? "Mobile Frame Preview" : "Desktop Full App");
@@ -574,4 +640,17 @@
   applyTheme();
   applyMobilePreview();
   render();
+
+  // Initialize Supabase Cloud Sync & Live Realtime updates
+  if (window.Notesy.Cloud) {
+    Store.onExternalSync(() => {
+      applyTheme();
+      render(true);
+    });
+    window.Notesy.Cloud.onStatusChange(() => {
+      if (currentRoute === "profile") render(true);
+      else renderSidebar(currentRoute, currentRoute === "login" || currentRoute === "signup" || currentRoute === "welcome");
+    });
+    window.Notesy.Cloud.init();
+  }
 })();

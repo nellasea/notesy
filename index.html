@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles/tokens.css?v=15" />
-  <link rel="stylesheet" href="styles/app.css?v=33" />
+  <link rel="stylesheet" href="styles/app.css?v=37" />
 </head>
 <body>
   <!-- Luminous Ambient Mesh Backdrop (Shines in Berry Glass Dark & Soft Pastel Light) -->
@@ -50,9 +50,15 @@
         </div>
       </div>
 
+      <!-- Mobile Top Bar with Slide-Out Sidebar Drawer Button (hidden on Desktop) -->
+      <header class="mobile-topbar" id="mobile-topbar"></header>
+
       <!-- Adaptive Workspace Shell -->
       <div class="workspace-shell" id="workspace-shell">
-        <!-- Desktop Translucent Glass Sidebar (Contoh 1 style) -->
+        <!-- Mobile Drawer Scrim Backdrop -->
+        <div class="sidebar-scrim" id="sidebar-scrim" aria-hidden="true"></div>
+
+        <!-- Desktop Translucent Glass Sidebar / Mobile Slide-Out Drawer -->
         <aside class="desktop-sidebar" id="desktop-sidebar" aria-label="Workspace Navigation"></aside>
 
         <!-- Center Scrollable Screen Viewport -->
@@ -89,18 +95,20 @@
     </button>
   </div>
 
-  <script defer src="js/icons.js?v=25"></script>
-  <script defer src="js/store.js?v=19"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script defer src="js/icons.js?v=37"></script>
+  <script defer src="js/store.js?v=37"></script>
+  <script defer src="js/supabase-sync.js?v=37"></script>
   <script defer src="js/themes.js?v=1"></script>
   <script defer src="js/motion.js?v=2"></script>
   <script defer src="js/flashcard-importer.js?v=27"></script>
-  <script defer src="js/screens/auth.js?v=9"></script>
+  <script defer src="js/screens/auth.js?v=37"></script>
   <script defer src="js/screens/home.js?v=19"></script>
   <script defer src="js/screens/workspaces.js?v=33"></script>
-  <script defer src="js/screens/social.js?v=12"></script>
+  <script defer src="js/screens/social.js?v=37"></script>
   <script defer src="js/screens/life-os.js?v=2"></script>
   <script defer src="js/screens/life-extra.js?v=2"></script>
   <script defer src="js/screens/bloom-views.js?v=1"></script>
-  <script defer src="js/app.js?v=13"></script>
+  <script defer src="js/app.js?v=37"></script>
 </body>
 </html>
