@@ -1,11 +1,11 @@
-/* Notesy Offline-Ready Service Worker v38 (Network-First for fresh updates) */
-const CACHE_NAME = "notesy-pwa-v38";
+/* Notesy Offline-Ready Service Worker v39 (Network-First for fresh updates) */
+const CACHE_NAME = "notesy-pwa-v39";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./styles/tokens.css?v=15",
-  "./styles/app.css?v=38",
+  "./styles/app.css?v=39",
   "./js/icons.js?v=37",
   "./js/store.js?v=37",
   "./js/supabase-sync.js?v=37",

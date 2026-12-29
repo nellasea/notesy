@@ -2213,6 +2213,7 @@ textarea::placeholder {
 }
 .note-list-card {
   display: block;
+  flex-shrink: 0;
   width: 100%;
   max-width: 100%;
   min-width: 0;
