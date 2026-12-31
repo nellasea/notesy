@@ -623,9 +623,41 @@ window.Notesy.Screens = window.Notesy.Screens || {};
     const state = Store.get();
     const rv = state.reviews;
     const tab = rv.tab || "review";
+    const sysPeriod = rv.sysPeriod || "weekly";
     const hStats = Store.getHabitStats();
     const fin = Store.getFinanceSummary();
     const avgScore = (rv.scorecard.reduce((a, b) => a + b.score, 0) / Math.max(1, rv.scorecard.length)).toFixed(1);
+
+    // Automatic System Evaluation Engine (merangkum seluruh aktivitas secara otomatis)
+    const tasksTotal = (state.tasks || []).length;
+    const tasksDone = (state.tasks || []).filter(t => t.done).length;
+    const tasksPct = tasksTotal ? Math.round((tasksDone / tasksTotal) * 100) : 0;
+    const dlTotal = (state.deadlines || []).length;
+    const dlDone = (state.deadlines || []).filter(d => d.done).length;
+    const waterPct = Math.min(100, Math.round(((state.water?.glasses || 0) / Math.max(1, state.water?.goal || 8)) * 100));
+    const focusPct = Math.min(100, Math.round(((state.pomodoro?.sessionsDone || 0) / Math.max(1, state.pomodoro?.sessionsGoal || 6)) * 100));
+    const goalsList = state.goals2027?.activeGoals || [];
+    const goalsPct = goalsList.length ? Math.round(goalsList.reduce((a, g) => a + (g.progress || 0), 0) / goalsList.length) : 0;
+    const journalCount = Object.values(state.journal?.entries || {}).filter(v => String(v || "").trim()).length;
+    const sysScore = Math.round((hStats.pct * 0.28) + (tasksPct * 0.22) + (waterPct * 0.15) + (focusPct * 0.15) + (Math.min(100, fin.incomePct) * 0.1) + (goalsPct * 0.1));
+    const sysGrade = sysScore >= 85 ? "A (Luar Biasa)" : sysScore >= 72 ? "B (Konsisten)" : sysScore >= 55 ? "C (Cukup Baik)" : "D (Perlu Evaluasi)";
+
+    const strengths = [];
+    const improvements = [];
+    if (hStats.pct >= 70) strengths.push(`Konsistensi habit sangat baik (${hStats.pct}%).`);
+    else improvements.push(`Tingkatkan konsistensi habit harian (saat ini ${hStats.pct}%).`);
+    if (tasksPct >= 65) strengths.push(`Penyelesaian tugas terjaga (${tasksDone}/${tasksTotal} tugas selesai).`);
+    else improvements.push(`Cicil sisa tugas yang tertunda (${tasksTotal - tasksDone} tugas belum selesai).`);
+    if (waterPct >= 75) strengths.push(`Hidrasi terpenuhi baik (${state.water.glasses}/${state.water.goal} gelas).`);
+    else improvements.push(`Perbanyak minum air putih (baru ${state.water.glasses}/${state.water.goal} gelas).`);
+    if (focusPct >= 50) strengths.push(`Sesi fokus produktif (${state.pomodoro.totalFocusMin} menit fokus).`);
+    else improvements.push(`Tambahkan minimal 1–2 sesi Pomodoro fokus (${state.pomodoro.sessionsDone}/${state.pomodoro.sessionsGoal} sesi).`);
+    if (fin.incomePct >= 30) strengths.push(`Rasio tabungan keuangan sehat (${fin.incomePct}% tersisa).`);
+    else improvements.push(`Pantau pengeluaran agar rasio tabungan tetap aman (${fin.incomePct}%).`);
+    if (!strengths.length) strengths.push("Kamu sudah mulai mencatat aktivitas — langkah awal yang bagus!");
+    if (!improvements.length) improvements.push("Pertahankan ritme hebat ini dan jaga kualitas tidur!");
+
+    const savedRecords = Array.isArray(rv.systemRecords) ? rv.systemRecords : [];
 
     return {
       activeTab: "review",
@@ -635,17 +667,93 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             <button class="icon-btn" id="rv-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
             <div class="sub-header-titles">
               <h1>Review & Letters</h1>
-              <p>Scorecard mingguan, Monthly Wrap & Sealed Letters to Future Self</p>
+              <p>Review manual, Evaluasi Otomatis Sistem (Mingguan/Bulanan) & Letters</p>
             </div>
             ${tab === "letters" ? `<button class="pill-btn brand" id="lt-new-btn">${Icons.get("feather", 14)} Tulis Surat</button>` : ""}
           </div>
 
-          <div class="seg-tabs">
-            <button class="seg-tab ${tab === "review" ? "active" : ""}" data-rvtab="review">Life Review & Scorecard</button>
+          <div class="seg-tabs cols-3">
+            <button class="seg-tab ${tab === "review" ? "active" : ""}" data-rvtab="review">Manual Review</button>
+            <button class="seg-tab ${tab === "auto" ? "active" : ""}" data-rvtab="auto">🤖 Evaluasi Sistem</button>
             <button class="seg-tab ${tab === "letters" ? "active" : ""}" data-rvtab="letters">My Letters (${rv.letters.length})</button>
           </div>
 
-          ${tab === "review" ? `
+          ${tab === "auto" ? `
+            <!-- Automatic System Evaluation Recap (Weekly / Monthly) -->
+            <div class="card" style="margin-bottom:16px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+                <div>
+                  <strong style="font-size:16px;display:block;">🤖 Evaluasi Otomatis Sistem — ${sysPeriod === "weekly" ? "Rekap Mingguan" : "Rekap Bulanan"}</strong>
+                  <span style="font-size:12px;color:var(--text-secondary);">Dirangkum langsung dari catatan Habits, Tasks, Focus, Water, Finance & Goals per ${Store.getTodayInfo().fullLabel}</span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="pill-btn ${sysPeriod === "weekly" ? "brand" : ""}" data-sys-period="weekly" style="font-size:11.5px;">Mingguan</button>
+                  <button type="button" class="pill-btn ${sysPeriod === "monthly" ? "brand" : ""}" data-sys-period="monthly" style="font-size:11.5px;">Bulanan</button>
+                </div>
+              </div>
+
+              <div class="bento-2col" style="margin-bottom:14px;">
+                <div class="stat-mini-box" style="padding:16px;display:flex;align-items:center;gap:14px;">
+                  <div style="width:68px;height:68px;border-radius:50%;background:var(--grad-brand);color:#fff;display:grid;place-items:center;font-size:22px;font-weight:800;flex-shrink:0;">
+                    ${sysScore}
+                  </div>
+                  <div>
+                    <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Skor Evaluasi Sistem</span>
+                    <strong style="font-size:18px;display:block;">${sysGrade}</strong>
+                    <span style="font-size:11.5px;color:var(--text-secondary);">${tasksDone}/${tasksTotal} tugas • ${dlDone}/${dlTotal} deadline • ${journalCount} jurnal</span>
+                  </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <div class="stat-mini-box"><span>Habits</span><strong>${hStats.pct}%</strong></div>
+                  <div class="stat-mini-box"><span>Focus</span><strong>${state.pomodoro.totalFocusMin}m</strong></div>
+                  <div class="stat-mini-box"><span>Tabungan</span><strong>${fin.incomePct}%</strong></div>
+                  <div class="stat-mini-box"><span>Avg Goals</span><strong>${goalsPct}%</strong></div>
+                </div>
+              </div>
+
+              <div class="bento-2col" style="margin-bottom:14px;">
+                <div style="padding:12px 14px;border-radius:14px;background:var(--bg-subtle);">
+                  <strong style="font-size:13px;color:var(--emerald-600);display:block;margin-bottom:6px;">✅ Yang Sudah Bagus</strong>
+                  ${strengths.map(s => `<p style="font-size:12px;margin-bottom:4px;line-height:1.45;">• ${s}</p>`).join("")}
+                </div>
+                <div style="padding:12px 14px;border-radius:14px;background:var(--bg-subtle);">
+                  <strong style="font-size:13px;color:var(--rose-600);display:block;margin-bottom:6px;">🎯 Rekomendasi Perbaikan</strong>
+                  ${improvements.map(s => `<p style="font-size:12px;margin-bottom:4px;line-height:1.45;">• ${s}</p>`).join("")}
+                </div>
+              </div>
+
+              <button type="button" class="btn-primary" id="btn-save-sys-rec">
+                💾 Simpan Rekap ${sysPeriod === "weekly" ? "Mingguan" : "Bulanan"} ke Riwayat Evaluasi
+              </button>
+            </div>
+
+            <!-- Saved System Review Records -->
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong style="font-size:15px;">Riwayat Record Evaluasi (${savedRecords.length})</strong>
+                <span style="font-size:11.5px;color:var(--text-muted);">Bandingkan perkembanganmu dari waktu ke waktu</span>
+              </div>
+              ${savedRecords.length ? `
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                  ${savedRecords.map(rec => `
+                    <div class="dl-row" style="align-items:center;">
+                      <div style="width:44px;height:44px;border-radius:13px;background:var(--grad-brand);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;flex-shrink:0;">${rec.score}</div>
+                      <div style="flex:1;min-width:0;">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                          <strong style="font-size:13.5px;">${esc(rec.label)}</strong>
+                          <span class="ws-tag" style="margin:0;">${esc(rec.grade)}</span>
+                        </div>
+                        <p style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">${esc(rec.summary)}</p>
+                        <span style="font-size:10.5px;color:var(--text-muted);">${esc(rec.date)}</span>
+                      </div>
+                      <button type="button" class="mini-act-btn danger" data-sys-del="${rec.id}">Hapus</button>
+                    </div>
+                  `).join("")}
+                </div>
+              ` : `<p style="font-size:12.5px;color:var(--text-secondary);text-align:center;padding:12px;">Belum ada record tersimpan. Klik tombol "Simpan Rekap" di atas untuk merekam hasil evaluasimu!</p>`}
+            </div>
+          ` : tab === "review" ? `
             <!-- Monthly Wrap KPI Strip (Video 1 Review!) -->
             <div class="kpi-grid" style="margin-bottom:16px;">
               <div class="kpi-card habit" style="cursor:default;">
@@ -808,6 +916,39 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             app.render(true);
           });
         });
+        el.querySelectorAll("[data-sys-period]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            Store.update(s => { s.reviews.sysPeriod = btn.dataset.sysPeriod; });
+            app.render(true);
+          });
+        });
+        el.querySelector("#btn-save-sys-rec")?.addEventListener("click", () => {
+          const t = Store.getTodayInfo();
+          Store.update(s => {
+            s.reviews.systemRecords = Array.isArray(s.reviews.systemRecords) ? s.reviews.systemRecords : [];
+            s.reviews.systemRecords.unshift({
+              id: "sr" + Date.now(),
+              period: sysPeriod,
+              label: sysPeriod === "weekly" ? `Rekap Mingguan • ${t.fullLabel}` : `Rekap Bulanan • ${t.monthName} ${t.year}`,
+              date: `${t.fullLabel} (${t.timeStr})`,
+              score: sysScore,
+              grade: sysGrade,
+              summary: `Habits ${hStats.pct}% · Tugas ${tasksDone}/${tasksTotal} · Fokus ${state.pomodoro.totalFocusMin}m · Tabungan ${fin.incomePct}% · Goals ${goalsPct}%`
+            });
+          });
+          app.toast("💾 Rekap evaluasi sistem berhasil disimpan!");
+          app.render(true);
+        });
+        el.querySelectorAll("[data-sys-del]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            Store.update(s => {
+              s.reviews.systemRecords = (s.reviews.systemRecords || []).filter(r => r.id !== btn.dataset.sysDel);
+            });
+            app.toast("Record evaluasi dihapus");
+            app.render(true);
+          });
+        });
+
         el.querySelectorAll("[data-rv-period]").forEach(btn => {
           btn.addEventListener("click", () => {
             Store.update(s => { s.reviews.period = btn.dataset.rvPeriod; });

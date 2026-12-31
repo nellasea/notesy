@@ -5,7 +5,63 @@ window.Notesy.Store = (() => {
   const STORAGE_KEY = "notesy_modern_state_v2";
   const LEGACY_KEY = "notesy_modern_state_v1";
 
+  const DAYS_ID = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  const DAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const DAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const MONTHS_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+  function formatDateISO(d) {
+    const dt = d instanceof Date ? d : new Date();
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const day = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function getTodayInfo(dateOverride) {
+    const now = dateOverride instanceof Date ? dateOverride : new Date();
+    const dow = now.getDay();
+    const dayNum = now.getDate();
+    const monthIdx = now.getMonth();
+    const year = now.getFullYear();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    return {
+      now,
+      iso: formatDateISO(now),
+      year,
+      monthIdx,
+      monthName: MONTHS_ID[monthIdx],
+      monthShort: MONTHS_SHORT[monthIdx],
+      dayNum,
+      dow,
+      weekdayId: DAYS_ID[dow],
+      weekdayEn: DAYS_EN[dow],
+      shortLabel: `${DAYS_SHORT[dow]} ${dayNum}`,
+      fullLabel: `${DAYS_ID[dow]}, ${dayNum} ${MONTHS_SHORT[monthIdx]} ${year}`,
+      heroPill: `${DAYS_ID[dow].toUpperCase()} • ${dayNum} ${MONTHS_SHORT[monthIdx].toUpperCase()} ${year}`,
+      timeStr: `${hh}:${mm}`
+    };
+  }
+
+  function defaultWeekPlan() {
+    return [
+      { id: "wk1", day: "Senin", theme: "Core Study / Focus Block (60m)", badge: "Deep Study", tone: "violet", tasks: [{ id: "wt1", text: "Review materi inti minggu ini", done: false }] },
+      { id: "wk2", day: "Selasa", theme: "Skill Practice & Exercises (60m)", badge: "Practice", tone: "sky", tasks: [{ id: "wt2", text: "Latihan soal / praktik mandiri", done: false }] },
+      { id: "wk3", day: "Rabu", theme: "Creative / Reading & Notes (45m)", badge: "Explore", tone: "rose", tasks: [{ id: "wt3", text: "Rangkum catatan & baca buku", done: false }] },
+      { id: "wk4", day: "Kamis", theme: "Core Study & Lab Review (60m)", badge: "Focus", tone: "violet", tasks: [] },
+      { id: "wk5", day: "Jumat", theme: "Wrap-up Tasks & Weekly Goals", badge: "Shipping", tone: "emerald", tasks: [] },
+      { id: "wk6", day: "Sabtu", theme: "Personal Project & Hobbies", badge: "Portfolio", tone: "amber", tasks: [] },
+      { id: "wk7", day: "Minggu", theme: "Weekly Review, Scorecard & Recovery", badge: "Reset", tone: "crimson", tasks: [{ id: "wt4", text: "Evaluasi mingguan & siapkan minggu depan", done: false }] }
+    ];
+  }
+
   function defaultData() {
+    const today = getTodayInfo();
+    const tomorrow = new Date(today.now);
+    tomorrow.setDate(today.dayNum + 1);
+    const tomorrowIso = formatDateISO(tomorrow);
     return {
       theme: "light", // "light" (Cherry Cream) | "dark" (Burgundy Velvet)
       mobilePreview: false,
@@ -28,7 +84,10 @@ window.Notesy.Store = (() => {
       },
       activeCategory: "All",
       activeNoteFilter: "All",
-      selectedScheduleDay: "Wed 29",
+      selectedScheduleDay: today.iso,
+      scheduleViewMonth: today.monthIdx,
+      scheduleViewYear: today.year,
+      weekPlan: defaultWeekPlan(),
 
       /* Interactive Wellness Widgets */
       water: {
@@ -94,9 +153,9 @@ window.Notesy.Store = (() => {
 
       /* Starter Courses & Visual Timeline Blocks */
       courses: [
-        { id: "c1", day: "Wed 29", title: "Morning Class / Focus", room: "Room A-101 • Lecture", startHour: 9, duration: 1.5, time: "09:00 AM", period: "morning", color: "#5B000A" },
-        { id: "c2", day: "Wed 29", title: "Study Group / Workshop", room: "Library • Discussion", startHour: 13.5, duration: 1.5, time: "01:30 PM", period: "afternoon", color: "#BF2B54" },
-        { id: "c3", day: "Thu 30", title: "Lab / Practice Session", room: "Lab B-02 • Hands-on", startHour: 10, duration: 2, time: "10:00 AM", period: "morning", color: "#687396" }
+        { id: "c1", day: today.iso, title: "Morning Class / Focus", room: "Room A-101 • Lecture", startHour: 9, duration: 1.5, time: "09:00 AM", period: "morning", color: "#5B000A" },
+        { id: "c2", day: today.iso, title: "Study Group / Workshop", room: "Library • Discussion", startHour: 13.5, duration: 1.5, time: "01:30 PM", period: "afternoon", color: "#BF2B54" },
+        { id: "c3", day: tomorrowIso, title: "Lab / Practice Session", room: "Lab B-02 • Hands-on", startHour: 10, duration: 2, time: "10:00 AM", period: "morning", color: "#687396" }
       ],
       /* Starter Tasks */
       tasks: [
@@ -238,12 +297,11 @@ window.Notesy.Store = (() => {
 
       /* Week / Month / Year Calendar Events */
       calendar2027: {
-        selectedMonth: 0,
-        selectedDay: 1,
+        selectedYear: today.year,
+        selectedMonth: today.monthIdx,
+        selectedDay: today.dayNum,
         events: {
-          "2027-01-01": ["Set monthly goals & priorities"],
-          "2027-01-15": ["Mid-month progress check-in"],
-          "2027-01-31": ["Monthly review & next month plan"]
+          [today.iso]: ["Set daily priorities & check habits"]
         }
       },
 
@@ -463,6 +521,7 @@ window.Notesy.Store = (() => {
           verifiedSkills: "",
           carryover2028: ""
         },
+        systemRecords: [],
         letters: [
           {
             id: "lt1",
@@ -829,9 +888,16 @@ window.Notesy.Store = (() => {
   }
 
   function getTimelineItems(dayOverride) {
-    const day = dayOverride || state.selectedScheduleDay;
+    const todayIso = formatDateISO(new Date());
+    const rawDay = dayOverride || state.selectedScheduleDay || todayIso;
+    const isIso = /^\d{4}-\d{2}-\d{2}$/.test(rawDay);
     const items = [];
-    state.courses.filter(c => c.day === day).forEach(c => {
+    state.courses.filter(c => {
+      if (c.day === rawDay) return true;
+      // Backward compatibility for legacy short day labels on today
+      if (isIso && rawDay === todayIso && c.day && !/^\d{4}-\d{2}-\d{2}$/.test(c.day) && c.day === "Wed 29") return true;
+      return false;
+    }).forEach(c => {
       const sh = c.startHour || 9;
       items.push({
         id: c.id,
@@ -845,7 +911,7 @@ window.Notesy.Store = (() => {
         done: Boolean(c.done)
       });
     });
-    state.tasks.filter(t => t.plannedHour !== null && t.plannedHour !== undefined).forEach(t => {
+    state.tasks.filter(t => t.plannedHour !== null && t.plannedHour !== undefined && (!t.date || !isIso || t.date === rawDay)).forEach(t => {
       items.push({
         id: t.id,
         kind: "task",
@@ -864,6 +930,7 @@ window.Notesy.Store = (() => {
 
   return {
     get, update, reset, createFreshWorkspace, replaceFromCloud, onExternalSync,
+    getTodayInfo, formatDateISO, defaultWeekPlan,
     formatIDR, formatShortIDR, formatHour,
     getHabitStats, getFinanceSummary,
     planMyDay, smartPlanDay, quickAddAndPlan, getTimelineItems

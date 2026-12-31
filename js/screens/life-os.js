@@ -747,10 +747,20 @@ window.Notesy.Screens = window.Notesy.Screens || {};
               <button type="button" class="section-link" id="btn-add-goal-inline">+ Tambah Goal</button>
             </div>
             <div class="wellness-row">
-              ${g.activeGoals.length ? g.activeGoals.map(ag => `
+              ${g.activeGoals.length ? g.activeGoals.map(ag => {
+                let cdLabel = "";
+                if (ag.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(ag.targetDate)) {
+                  const diffD = Math.ceil((new Date(ag.targetDate + "T00:00:00") - new Date(Store.getTodayInfo().iso + "T00:00:00")) / 86400000);
+                  cdLabel = diffD < 0 ? `Lewat ${Math.abs(diffD)} hari` : diffD === 0 ? "Target hari ini!" : `⏳ ${diffD} hari lagi`;
+                }
+                return `
                 <div class="card">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
-                    <span class="ws-tag" style="margin:0;">${esc(ag.category)}</span>
+                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                      <span class="ws-tag" style="margin:0;">${esc(ag.category)}</span>
+                      ${ag.timeframeLabel ? `<span class="ws-tag" style="margin:0;background:var(--bg-subtle);color:var(--text-secondary);">${esc(ag.timeframeLabel)}</span>` : ""}
+                      ${cdLabel ? `<span class="ws-tag" style="margin:0;background:var(--amber-100);color:#9a5b32;">${cdLabel}</span>` : ""}
+                    </div>
                     <div style="display:flex;align-items:center;gap:5px;">
                       <span style="font-size:11px;color:var(--text-muted);">Target: ${esc(ag.due)}</span>
                       <button type="button" class="mini-act-btn" data-ag-edit="${ag.id}">Edit</button>
@@ -773,7 +783,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                     <button type="button" class="pill-btn" data-ag-dec="${ag.id}" style="font-size:11.5px;">−10%</button>
                   </div>
                 </div>
-              `).join("") : `
+              `; }).join("") : `
                 <div class="card" style="grid-column:1/-1;text-align:center;padding:22px;">
                   <p style="font-size:13px;color:var(--text-secondary);">Belum ada goal aktif. Klik "+ Tambah Goal" untuk memulai!</p>
                 </div>
@@ -1017,10 +1027,25 @@ window.Notesy.Screens = window.Notesy.Screens || {};
               <button type="button" class="icon-btn" id="ag-m-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
             </div>
             <form id="ag-form">
-              <div class="field-group"><label class="field-label">Nama Goal</label><div class="field-input-wrap"><input id="ag-title" value="${esc(existing?.title || "")}" placeholder="Contoh: Tembus TOEFL 550+ / Tabungan 5jt" required /></div></div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                <div class="field-group"><label class="field-label">Kategori</label><div class="field-input-wrap"><input id="ag-cat" value="${esc(existing?.category || "Personal")}" /></div></div>
-                <div class="field-group"><label class="field-label">Target Waktu</label><div class="field-input-wrap"><input id="ag-due" value="${esc(existing?.due || "Des 2027")}" /></div></div>
+              <div class="field-group"><label class="field-label">Nama Goal</label><div class="field-input-wrap"><input id="ag-title" value="${esc(existing?.title || "")}" placeholder="Contoh: Challenge 30 Hari Baca / Tabungan 5jt" required /></div></div>
+              <div class="field-group"><label class="field-label">Kategori</label><div class="field-input-wrap"><input id="ag-cat" value="${esc(existing?.category || "Personal")}" /></div></div>
+              <div class="field-group">
+                <label class="field-label">Durasi / Timeframe Bebas (di luar kuartal)</label>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px;">
+                  <select id="ag-tf-unit" class="mini-input" style="height:42px;">
+                    <option value="days" ${(existing?.timeframeUnit || "days") === "days" ? "selected" : ""}>Per Hari (bebas)</option>
+                    <option value="weeks" ${existing?.timeframeUnit === "weeks" ? "selected" : ""}>Per Minggu (bebas)</option>
+                    <option value="months" ${existing?.timeframeUnit === "months" ? "selected" : ""}>Per Bulan (bebas)</option>
+                    <option value="date" ${existing?.timeframeUnit === "date" ? "selected" : ""}>Tanggal Spesifik</option>
+                  </select>
+                  <div class="field-input-wrap" id="ag-tf-num-wrap" style="height:42px;display:${existing?.timeframeUnit === "date" ? "none" : "flex"};">
+                    <input id="ag-tf-val" type="number" min="1" max="365" value="${existing?.timeframeVal || 30}" placeholder="e.g. 14 / 30 / 6" />
+                  </div>
+                  <div class="field-input-wrap" id="ag-tf-date-wrap" style="height:42px;display:${existing?.timeframeUnit === "date" ? "flex" : "none"};">
+                    <input id="ag-tf-date" type="date" value="${existing?.targetDate || Store.getTodayInfo().iso}" />
+                  </div>
+                </div>
+                <span style="font-size:11px;color:var(--text-muted);">Contoh: 7 hari, 14 hari, 30 hari, 2 minggu, 3 bulan, atau pilih tanggal target sendiri.</span>
               </div>
               <div class="field-group"><label class="field-label">Kenapa ini penting?</label><div class="field-input-wrap"><input id="ag-why" value="${esc(existing?.why || "")}" placeholder="Alasan kuat di balik target ini..." /></div></div>
               <div class="field-group"><label class="field-label">Milestones (pisahkan dengan koma)</label><div class="field-input-wrap"><input id="ag-ms" value="${esc((existing?.milestones || []).join(", "))}" placeholder="Langkah 1, Langkah 2, Selesai" /></div></div>
@@ -1028,12 +1053,37 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             </form>
           `, (mEl) => {
             mEl.querySelector("#ag-m-close")?.addEventListener("click", () => app.closeModal());
+            const unitSel = mEl.querySelector("#ag-tf-unit");
+            const numWrap = mEl.querySelector("#ag-tf-num-wrap");
+            const dateWrap = mEl.querySelector("#ag-tf-date-wrap");
+            unitSel?.addEventListener("change", () => {
+              const isDate = unitSel.value === "date";
+              if (numWrap) numWrap.style.display = isDate ? "none" : "flex";
+              if (dateWrap) dateWrap.style.display = isDate ? "flex" : "none";
+            });
             mEl.querySelector("#ag-form").addEventListener("submit", e => {
               e.preventDefault();
               const title = mEl.querySelector("#ag-title").value.trim();
               const category = mEl.querySelector("#ag-cat").value.trim() || "Personal";
-              const due = mEl.querySelector("#ag-due").value.trim() || "2027";
-              const why = mEl.querySelector("#ag-why").value.trim() || "Langkah penting di 2027";
+              const unit = unitSel?.value || "days";
+              const val = Math.max(1, Number(mEl.querySelector("#ag-tf-val")?.value) || 30);
+              const now = new Date();
+              let targetDate = "";
+              let timeframeLabel = "";
+              let due = "";
+              if (unit === "date") {
+                targetDate = mEl.querySelector("#ag-tf-date")?.value || Store.getTodayInfo().iso;
+                timeframeLabel = "Custom Date";
+                due = targetDate;
+              } else {
+                const dt = new Date(now);
+                if (unit === "days") { dt.setDate(dt.getDate() + val); timeframeLabel = `${val} Hari`; }
+                else if (unit === "weeks") { dt.setDate(dt.getDate() + val * 7); timeframeLabel = `${val} Minggu`; }
+                else { dt.setMonth(dt.getMonth() + val); timeframeLabel = `${val} Bulan`; }
+                targetDate = Store.formatDateISO(dt);
+                due = Store.getTodayInfo(dt).fullLabel;
+              }
+              const why = mEl.querySelector("#ag-why").value.trim() || "Target penting";
               const msRaw = mEl.querySelector("#ag-ms").value.trim();
               const milestones = msRaw ? msRaw.split(",").map(x => x.trim()).filter(Boolean) : ["Langkah 1", "Langkah 2", "Selesai"];
               if (!title) return;
@@ -1044,6 +1094,10 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                     target.title = title;
                     target.category = category;
                     target.due = due;
+                    target.targetDate = targetDate;
+                    target.timeframeUnit = unit;
+                    target.timeframeVal = val;
+                    target.timeframeLabel = timeframeLabel;
                     target.why = why;
                     target.milestones = milestones;
                   }
@@ -1053,6 +1107,10 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                     title,
                     category,
                     due,
+                    targetDate,
+                    timeframeUnit: unit,
+                    timeframeVal: val,
+                    timeframeLabel,
                     why,
                     progress: 0,
                     milestones
@@ -1060,7 +1118,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                 }
               });
               app.closeModal();
-              app.toast(existing ? "🎯 Goal diperbarui!" : "🎯 Goal baru ditambahkan!");
+              app.toast(existing ? "🎯 Goal diperbarui!" : "🎯 Custom Goal baru ditambahkan!");
               app.render(true);
             });
           });

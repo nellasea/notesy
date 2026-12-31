@@ -343,19 +343,42 @@ window.Notesy.Screens = window.Notesy.Screens || {};
   };
 
   /* =========================================================================
-     2. WEEK VIEW (Photo 1 Sidebar: Week)
+     2. WEEK VIEW — FULL CRUD + LIVE CURRENT WEEK DATES
      ========================================================================= */
   window.Notesy.Screens.week = () => {
     const { Icons, Store } = window.Notesy;
     const state = Store.get();
-    const weekBlueprint = [
-      { day: "Senin", theme: "Core Study / Focus Block (60m)", badge: "Deep Study", tone: "violet" },
-      { day: "Selasa", theme: "Skill Practice & Exercises (60m)", badge: "Practice", tone: "sky" },
-      { day: "Rabu", theme: "Creative / Reading & Notes (45m)", badge: "Explore", tone: "rose" },
-      { day: "Kamis", theme: "Core Study & Lab Review (60m)", badge: "Focus", tone: "violet" },
-      { day: "Jumat", theme: "Wrap-up Tasks & Weekly Goals", badge: "Shipping", tone: "emerald" },
-      { day: "Sabtu", theme: "Personal Project & Hobbies", badge: "Portfolio", tone: "amber" },
-      { day: "Minggu", theme: "Weekly Review, Scorecard & Recovery", badge: "Reset", tone: "crimson" }
+    const todayInfo = Store.getTodayInfo();
+    const weekPlan = Array.isArray(state.weekPlan) && state.weekPlan.length
+      ? state.weekPlan
+      : (Store.defaultWeekPlan ? Store.defaultWeekPlan() : []);
+
+    // Compute real Mon..Sun dates for the current week
+    const curDow = todayInfo.dow; // 0=Sun..6=Sat
+    const mondayOffset = curDow === 0 ? -6 : 1 - curDow;
+    const mondayDate = new Date(todayInfo.now);
+    mondayDate.setDate(todayInfo.dayNum + mondayOffset);
+    const monthsShort = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    const dateLabelForIdx = (idx) => {
+      if (idx > 6) return "Custom";
+      const d = new Date(mondayDate);
+      d.setDate(mondayDate.getDate() + idx);
+      return `${d.getDate()} ${monthsShort[d.getMonth()]}`;
+    };
+    const isTodayIdx = (idx) => {
+      if (idx > 6) return false;
+      const d = new Date(mondayDate);
+      d.setDate(mondayDate.getDate() + idx);
+      return Store.formatDateISO(d) === todayInfo.iso;
+    };
+
+    const tones = [
+      { id: "violet", label: "Violet" },
+      { id: "sky", label: "Sky" },
+      { id: "rose", label: "Rose" },
+      { id: "emerald", label: "Emerald" },
+      { id: "amber", label: "Amber" },
+      { id: "crimson", label: "Crimson" }
     ];
 
     return {
@@ -366,26 +389,52 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             <button class="icon-btn" id="wk-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
             <div class="sub-header-titles">
               <h1>Week Overview</h1>
-              <p>Ritme Senin–Minggu (Notion Weekly Template + Ritme Belajar)</p>
+              <p>Minggu ini • ${todayInfo.fullLabel} • Full CRUD ritme & tugas harian</p>
             </div>
-            <button class="pill-btn brand" id="wk-open-nb">${Icons.get("book", 13)} Agenda Notebook</button>
+            <button class="pill-btn" id="wk-add-card">${Icons.get("plus", 13)} Tambah Blok</button>
+            <button class="pill-btn brand" id="wk-open-nb">${Icons.get("book", 13)} Notebook</button>
           </div>
 
           <div class="week-grid">
-            ${weekBlueprint.map((d) => {
-              const logs = (state.career?.learningLogs || []).filter(l => (l.day || "").toLowerCase() === d.day.toLowerCase());
+            ${weekPlan.map((d, idx) => {
+              const logs = (state.career?.learningLogs || []).filter(l => (l.day || "").toLowerCase() === (d.day || "").toLowerCase());
+              const tasks = Array.isArray(d.tasks) ? d.tasks : [];
+              const todayHit = isTodayIdx(idx);
               return `
-                <div class="card week-day-card">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;">
-                    <strong style="font-size:15px;">${d.day}</strong>
-                    <span class="wk-badge wk-tone-${d.tone}">${d.badge}</span>
-                  </div>
-                  <p style="font-size:12.5px;font-weight:600;margin-bottom:8px;">${d.theme}</p>
-                  ${logs.length ? logs.slice(0, 2).map(l => `
-                    <div style="font-size:11.5px;color:var(--text-secondary);padding:6px 8px;border-radius:10px;background:var(--bg-subtle);margin-bottom:6px;">
-                      <strong>${esc(l.date)}</strong> · ${esc(l.topic)}
+                <div class="card week-day-card" style="${todayHit ? "border-color:var(--rose-500);box-shadow:0 0 0 2px rgba(218,108,129,0.2);" : ""}">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <strong style="font-size:15px;">${esc(d.day)}</strong>
+                      <span style="font-size:11px;color:var(--text-muted);font-weight:600;">${dateLabelForIdx(idx)}</span>
+                      ${todayHit ? `<span class="ws-tag" style="margin:0;font-size:9.5px;">HARI INI</span>` : ""}
                     </div>
-                  `).join("") : `<div style="font-size:11.5px;color:var(--text-secondary);padding:6px 8px;border-radius:10px;background:var(--bg-subtle);">Siap diisi di Daily Learning / Check-in</div>`}
+                    <div style="display:flex;align-items:center;gap:4px;">
+                      <span class="wk-badge wk-tone-${d.tone || "violet"}">${esc(d.badge || "Focus")}</span>
+                      <button type="button" class="mini-act-btn" data-wk-edit="${d.id}">Edit</button>
+                      ${idx >= 7 ? `<button type="button" class="mini-act-btn danger" data-wk-del="${d.id}">×</button>` : ""}
+                    </div>
+                  </div>
+                  <p style="font-size:12.5px;font-weight:600;margin-bottom:8px;">${esc(d.theme)}</p>
+
+                  <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;">
+                    ${tasks.map(t => `
+                      <div class="ci-row ${t.done ? "is-done" : ""}" data-wkt-toggle="${d.id}|${t.id}" style="padding:6px 8px;">
+                        <span class="check-box ${t.done ? "checked" : ""}" style="width:16px;height:16px;">${Icons.get("check", 10, 2.8)}</span>
+                        <span class="ci-text" style="font-size:12px;">${esc(t.text)}</span>
+                        <button type="button" class="mini-act-btn danger" data-wkt-del="${d.id}|${t.id}" style="padding:1px 6px;">×</button>
+                      </div>
+                    `).join("")}
+                    ${logs.slice(0, 1).map(l => `
+                      <div style="font-size:11px;color:var(--text-secondary);padding:5px 8px;border-radius:9px;background:var(--bg-subtle);">
+                        📚 <strong>${esc(l.date)}</strong> · ${esc(l.topic)}
+                      </div>
+                    `).join("")}
+                  </div>
+
+                  <form class="wk-task-form" data-wk-form="${d.id}" style="display:flex;gap:6px;">
+                    <input class="mini-input" placeholder="+ Tambah fokus / tugas..." style="padding:5px 9px;font-size:11.5px;" />
+                    <button type="submit" class="pill-btn brand" style="padding:4px 10px;font-size:11px;">+</button>
+                  </form>
                 </div>
               `;
             }).join("")}
@@ -393,8 +442,140 @@ window.Notesy.Screens = window.Notesy.Screens || {};
         </div>
       `,
       bind(el, app) {
+        const ensureWeekPlan = (s) => {
+          if (!Array.isArray(s.weekPlan) || !s.weekPlan.length) s.weekPlan = Store.defaultWeekPlan();
+        };
         el.querySelector("#wk-back").addEventListener("click", () => app.navigate("home"));
         el.querySelector("#wk-open-nb").addEventListener("click", () => app.navigate("notebook"));
+
+        el.querySelector("#wk-add-card")?.addEventListener("click", () => {
+          app.openModal(`
+            <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Tambah Blok Mingguan</h3>
+            <form id="wka-form">
+              <div class="field-group"><label class="field-label">Judul Hari / Blok</label><div class="field-input-wrap"><input id="wka-day" placeholder="e.g. Weekend Bonus / Proyek" required /></div></div>
+              <div class="field-group"><label class="field-label">Tema Fokus</label><div class="field-input-wrap"><input id="wka-theme" placeholder="e.g. Deep review & persiapan pekan depan" required /></div></div>
+              <div class="field-group"><label class="field-label">Label Badge</label><div class="field-input-wrap"><input id="wka-badge" value="Custom" required /></div></div>
+              <button type="submit" class="btn-primary">Tambah Blok</button>
+            </form>
+          `, (mEl) => {
+            mEl.querySelector("#wka-form").addEventListener("submit", ev => {
+              ev.preventDefault();
+              Store.update(s => {
+                ensureWeekPlan(s);
+                s.weekPlan.push({
+                  id: "wk" + Date.now(),
+                  day: mEl.querySelector("#wka-day").value.trim(),
+                  theme: mEl.querySelector("#wka-theme").value.trim(),
+                  badge: mEl.querySelector("#wka-badge").value.trim() || "Focus",
+                  tone: "rose",
+                  tasks: []
+                });
+              });
+              app.closeModal();
+              app.toast("Blok mingguan ditambahkan!");
+              app.render(true);
+            });
+          });
+        });
+
+        el.querySelectorAll("[data-wk-edit]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const list = Store.get().weekPlan || Store.defaultWeekPlan();
+            const d = list.find(x => x.id === btn.dataset.wkEdit);
+            if (!d) return;
+            app.openModal(`
+              <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Edit ${esc(d.day)}</h3>
+              <form id="wke-form">
+                <div class="field-group"><label class="field-label">Hari / Judul</label><div class="field-input-wrap"><input id="wke-day" value="${esc(d.day)}" required /></div></div>
+                <div class="field-group"><label class="field-label">Tema Fokus</label><div class="field-input-wrap"><input id="wke-theme" value="${esc(d.theme)}" required /></div></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <div class="field-group"><label class="field-label">Badge</label><div class="field-input-wrap"><input id="wke-badge" value="${esc(d.badge)}" required /></div></div>
+                  <div class="field-group"><label class="field-label">Warna</label>
+                    <select id="wke-tone" class="mini-input" style="height:44px;">
+                      ${tones.map(t => `<option value="${t.id}" ${d.tone === t.id ? "selected" : ""}>${t.label}</option>`).join("")}
+                    </select>
+                  </div>
+                </div>
+                <button type="submit" class="btn-primary">Simpan Perubahan</button>
+              </form>
+            `, (mEl) => {
+              mEl.querySelector("#wke-form").addEventListener("submit", ev => {
+                ev.preventDefault();
+                Store.update(s => {
+                  ensureWeekPlan(s);
+                  const target = s.weekPlan.find(x => x.id === d.id);
+                  if (target) {
+                    target.day = mEl.querySelector("#wke-day").value.trim() || target.day;
+                    target.theme = mEl.querySelector("#wke-theme").value.trim() || target.theme;
+                    target.badge = mEl.querySelector("#wke-badge").value.trim() || target.badge;
+                    target.tone = mEl.querySelector("#wke-tone").value;
+                  }
+                });
+                app.closeModal();
+                app.toast("Week Overview diperbarui!");
+                app.render(true);
+              });
+            });
+          });
+        });
+
+        el.querySelectorAll("[data-wk-del]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            Store.update(s => {
+              ensureWeekPlan(s);
+              s.weekPlan = s.weekPlan.filter(x => x.id !== btn.dataset.wkDel);
+            });
+            app.toast("Blok dihapus");
+            app.render(true);
+          });
+        });
+
+        el.querySelectorAll("[data-wk-form]").forEach(form => {
+          form.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const inp = form.querySelector("input");
+            const val = inp?.value.trim();
+            if (!val) return;
+            const dayId = form.dataset.wkForm;
+            Store.update(s => {
+              ensureWeekPlan(s);
+              const d = s.weekPlan.find(x => x.id === dayId);
+              if (d) {
+                d.tasks = Array.isArray(d.tasks) ? d.tasks : [];
+                d.tasks.push({ id: "wt" + Date.now(), text: val, done: false });
+              }
+            });
+            app.toast("Tugas ditambahkan ke hari ini!");
+            app.render(true);
+          });
+        });
+
+        el.querySelectorAll("[data-wkt-toggle]").forEach(row => {
+          row.addEventListener("click", () => {
+            const [dayId, taskId] = row.dataset.wktToggle.split("|");
+            Store.update(s => {
+              ensureWeekPlan(s);
+              const d = s.weekPlan.find(x => x.id === dayId);
+              const t = d?.tasks?.find(x => x.id === taskId);
+              if (t) t.done = !t.done;
+            });
+            app.render(true);
+          });
+        });
+
+        el.querySelectorAll("[data-wkt-del]").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const [dayId, taskId] = btn.dataset.wktDel.split("|");
+            Store.update(s => {
+              ensureWeekPlan(s);
+              const d = s.weekPlan.find(x => x.id === dayId);
+              if (d && d.tasks) d.tasks = d.tasks.filter(x => x.id !== taskId);
+            });
+            app.toast("Tugas dihapus");
+            app.render(true);
+          });
+        });
       }
     };
   };

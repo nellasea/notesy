@@ -2,13 +2,24 @@
 window.Notesy = window.Notesy || {};
 window.Notesy.Screens = window.Notesy.Screens || {};
 
-/* 1. SCHEDULE & FOCUS TIMER (Contoh 6 "Your Day" + Pomodoro) */
+/* 1. SCHEDULE & FOCUS TIMER (Full Monthly Calendar + Timeline + Pomodoro) */
 window.Notesy.Screens.schedule = () => {
   const { Icons, Store } = window.Notesy;
   const state = Store.get();
-  const days = ["Sun 26", "Mon 27", "Tue 28", "Wed 29", "Thu 30", "Fri 31"];
-  const activeDay = state.selectedScheduleDay;
-  const dayCourses = state.courses.filter(c => c.day === activeDay);
+  const todayInfo = Store.getTodayInfo();
+  const isIsoDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
+  const activeDay = isIsoDate(state.selectedScheduleDay) ? state.selectedScheduleDay : todayInfo.iso;
+  const viewYear = Number.isFinite(state.scheduleViewYear) ? state.scheduleViewYear : todayInfo.year;
+  const viewMonth = Number.isFinite(state.scheduleViewMonth) ? state.scheduleViewMonth : todayInfo.monthIdx;
+  const monthsId = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+  const padStart = firstDow === 0 ? 6 : firstDow - 1;
+  const isoFor = (d) => `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const activeDateObj = new Date(activeDay + "T00:00:00");
+  const activeDayLabel = Store.getTodayInfo(activeDateObj).fullLabel;
+
+  const dayCourses = state.courses.filter(c => c.day === activeDay || (activeDay === todayInfo.iso && c.day === "Wed 29"));
   const timeline = Store.getTimelineItems(activeDay);
   const unplanned = state.tasks.filter(t => !t.done && (t.plannedHour === null || t.plannedHour === undefined));
 
@@ -59,21 +70,43 @@ window.Notesy.Screens.schedule = () => {
           <button class="icon-btn" id="sch-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
           <div class="sub-header-titles">
             <h1>Schedule & Focus</h1>
-            <p>${activeDay} • Auto-planned timeline & Pomodoro</p>
+            <p>${activeDayLabel} • Monthly Calendar & Pomodoro</p>
           </div>
           <button class="pill-btn brand" id="sch-plan-btn">${Icons.get("sparkle", 13)} Plan my day</button>
           <button class="icon-btn accent" id="sch-add" aria-label="Add">${Icons.get("plus", 19, 2.3)}</button>
         </div>
 
-        <div class="day-strip">
-          ${days.map(d => {
-            const [wd, num] = d.split(" ");
-            return `
-              <button class="day-pill ${activeDay === d ? "active" : ""}" data-day="${d}">
-                <span>${wd}</span><strong>${num}</strong>
-              </button>
-            `;
-          }).join("")}
+        <!-- Full Interactive Monthly Calendar -->
+        <div class="card sch-cal-card">
+          <div class="sch-cal-head">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button type="button" class="icon-btn" id="sch-cal-prev" style="width:32px;height:32px;" aria-label="Bulan sebelumnya">‹</button>
+              <strong style="font-size:15px;">${monthsId[viewMonth]} ${viewYear}</strong>
+              <button type="button" class="icon-btn" id="sch-cal-next" style="width:32px;height:32px;" aria-label="Bulan berikutnya">›</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="ws-tag" style="margin:0;">Dipilih: ${activeDayLabel}</span>
+              <button type="button" class="pill-btn" id="sch-cal-today" style="padding:4px 10px;font-size:11px;">Hari Ini</button>
+            </div>
+          </div>
+          <div class="sch-cal-grid">
+            ${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map(w => `<div class="cal-head">${w}</div>`).join("")}
+            ${Array.from({ length: padStart }).map(() => `<div></div>`).join("")}
+            ${Array.from({ length: daysInMonth }, (_, i) => i + 1).map(d => {
+              const iso = isoFor(d);
+              const isSel = iso === activeDay;
+              const isTod = iso === todayInfo.iso;
+              const hasCourse = state.courses.some(c => c.day === iso || (iso === todayInfo.iso && c.day === "Wed 29"));
+              const hasDl = (state.deadlines || []).some(dl => dl.deadline === iso && !dl.done);
+              const hasEv = Boolean(state.calendar2027?.events?.[iso]?.length);
+              return `
+                <button type="button" class="sch-cal-day ${isTod ? "is-today" : ""} ${isSel ? "selected" : ""}" data-day="${iso}">
+                  <span>${d}</span>
+                  ${(hasCourse || hasDl || hasEv) ? `<i class="sch-cal-dot"></i>` : ""}
+                </button>
+              `;
+            }).join("")}
+          </div>
         </div>
 
         <div class="bento-2col" style="margin-bottom:18px;">
@@ -200,7 +233,34 @@ window.Notesy.Screens.schedule = () => {
         app.render(true);
       });
 
-      el.querySelectorAll(".day-pill").forEach(p => {
+      el.querySelector("#sch-cal-prev")?.addEventListener("click", () => {
+        Store.update(s => {
+          const nm = viewMonth === 0 ? 11 : viewMonth - 1;
+          const ny = viewMonth === 0 ? viewYear - 1 : viewYear;
+          s.scheduleViewMonth = nm;
+          s.scheduleViewYear = ny;
+        });
+        app.render(true);
+      });
+      el.querySelector("#sch-cal-next")?.addEventListener("click", () => {
+        Store.update(s => {
+          const nm = viewMonth === 11 ? 0 : viewMonth + 1;
+          const ny = viewMonth === 11 ? viewYear + 1 : viewYear;
+          s.scheduleViewMonth = nm;
+          s.scheduleViewYear = ny;
+        });
+        app.render(true);
+      });
+      el.querySelector("#sch-cal-today")?.addEventListener("click", () => {
+        const t = Store.getTodayInfo();
+        Store.update(s => {
+          s.selectedScheduleDay = t.iso;
+          s.scheduleViewMonth = t.monthIdx;
+          s.scheduleViewYear = t.year;
+        });
+        app.render(true);
+      });
+      el.querySelectorAll("[data-day]").forEach(p => {
         p.addEventListener("click", () => {
           Store.update(s => { s.selectedScheduleDay = p.dataset.day; });
           app.render(true);
@@ -545,8 +605,13 @@ window.Notesy.Screens.study = (params = {}) => {
   const { Icons, Store } = window.Notesy;
   const state = Store.get();
   const study = state.study;
-  const subjects = ["Kalkulus", "Logika", "Statistics"];
-  const activeSub = study.activeSubject || "Kalkulus";
+  const subjectSet = new Set([
+    ...(study.grades || []).map(g => g.subject),
+    ...(study.flashcards || []).map(c => c.subject)
+  ].filter(Boolean));
+  if (!subjectSet.size) subjectSet.add("General");
+  const subjects = Array.from(subjectSet);
+  const activeSub = subjects.includes(study.activeSubject) ? study.activeSubject : subjects[0];
   const deck = study.flashcards.filter(c => c.subject === activeSub);
   const cardIdx = Math.min(params.cardIdx || 0, Math.max(0, deck.length - 1));
   const currentCard = deck[cardIdx];

@@ -126,15 +126,28 @@ window.Notesy.Screens.editor = (params = {}) => {
 
               <div class="format-toolbar" style="justify-content:space-between;align-items:center;">
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="fmt-btn" data-fmt="bold" title="Tebal"><strong>B</strong></button>
-                  <button type="button" class="fmt-btn" data-fmt="italic" title="Miring"><em>I</em></button>
-                  <button type="button" class="fmt-btn" data-fmt="h1" title="Subjudul">H1</button>
-                  <button type="button" class="fmt-btn" data-fmt="list" title="Daftar poin">• List</button>
+                  <button type="button" class="fmt-btn" data-fmt="bold" title="Tebal (Bold)"><strong>B</strong></button>
+                  <button type="button" class="fmt-btn" data-fmt="italic" title="Miring (Italic)"><em>I</em></button>
+                  <button type="button" class="fmt-btn" data-fmt="h1" title="Judul Besar (H1)">H1</button>
+                  <button type="button" class="fmt-btn" data-fmt="p" title="Paragraf Normal">P</button>
+                  <button type="button" class="fmt-btn" data-fmt="list" title="Daftar Poin">• List</button>
                 </div>
                 <span id="ed-word-count" style="font-size:11.5px;color:var(--text-muted);font-weight:600;">${wordCount} kata</span>
               </div>
 
-              <textarea class="editor-body" id="ed-body" placeholder="Tulis ide, rangkuman kuliah, atau catatan pentingmu di sini...">${esc(note.body)}</textarea>
+              <div class="editor-body rich-editor" id="ed-body" contenteditable="true" data-placeholder="Tulis ide, rangkuman kuliah, atau catatan pentingmu di sini...">${(() => {
+                if (note.bodyHtml) return note.bodyHtml;
+                const raw = String(note.body || "");
+                if (!raw.trim()) return "";
+                return raw.split("\n").map(line => {
+                  const s = esc(line)
+                    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+                    .replace(/_(.+?)_/g, "<em>$1</em>");
+                  if (/^##\s+/.test(line)) return `<h2>${s.replace(/^##\s+/, "")}</h2>`;
+                  if (/^•\s+/.test(line)) return `<ul><li>${s.replace(/^•\s+/, "")}</li></ul>`;
+                  return `<p>${s || "<br>"}</p>`;
+                }).join("");
+              })()}</div>
 
               <div style="border-top:1px solid var(--border-subtle);padding-top:12px;margin-top:6px;">
                 <div class="section-row" style="margin:0 0 8px;">
@@ -229,15 +242,18 @@ window.Notesy.Screens.editor = (params = {}) => {
         if (!tpl) return;
         const templates = {
           kuliah: {
-            body: "## Pokok Bahasan\n• \n\n## Poin Penting\n• \n\n## Pertanyaan / PR\n• ",
+            html: "<h2>Pokok Bahasan</h2><ul><li>Tulis topik utama di sini</li></ul><h2>Poin Penting</h2><ul><li>Ringkasan konsep kunci</li></ul><h2>Pertanyaan / PR</h2><ul><li>Hal yang perlu ditanyakan</li></ul>",
+            body: "Pokok Bahasan\n• Tulis topik utama di sini\nPoin Penting\n• Ringkasan konsep kunci\nPertanyaan / PR\n• Hal yang perlu ditanyakan",
             checks: ["Review ulang catatan sebelum kelas berikutnya", "Kerjakan latihan / tugas terkait"]
           },
           ringkasan: {
-            body: "## Ringkasan Inti\n\n## 3 Insight Utama\n• \n• \n• \n\n## Cara Menerapkan\n• ",
+            html: "<h2>Ringkasan Inti</h2><p>Tulis inti materi secara singkat...</p><h2>3 Insight Utama</h2><ul><li>Insight 1</li><li>Insight 2</li><li>Insight 3</li></ul>",
+            body: "Ringkasan Inti\nTulis inti materi secara singkat...\n3 Insight Utama\n• Insight 1\n• Insight 2\n• Insight 3",
             checks: ["Buat poin singkat untuk diingat"]
           },
           harian: {
-            body: "## Fokus Utama Hari Ini\n• \n\n## Catatan Cepat\n• \n\n## Evaluasi Singkat\n• ",
+            html: "<h2>Fokus Utama Hari Ini</h2><ul><li>Prioritas #1</li></ul><h2>Catatan Cepat</h2><p>Ide & refleksi singkat...</p>",
+            body: "Fokus Utama Hari Ini\n• Prioritas #1\nCatatan Cepat\nIde & refleksi singkat...",
             checks: ["Selesaikan 1 tugas prioritas utama", "Rapikan jadwal besok"]
           }
         };
@@ -246,6 +262,7 @@ window.Notesy.Screens.editor = (params = {}) => {
           Store.update(s => {
             const target = s.notes.find(n => n.id === note.id);
             if (target) {
+              target.bodyHtml = (target.bodyHtml || "") + chosen.html;
               target.body = target.body ? `${target.body}\n\n${chosen.body}` : chosen.body;
               target.checklist = Array.isArray(target.checklist) ? target.checklist : [];
               chosen.checks.forEach(t => target.checklist.push({ text: t, done: false }));
@@ -270,34 +287,36 @@ window.Notesy.Screens.editor = (params = {}) => {
 
       const bodyEl = el.querySelector("#ed-body");
       const wcEl = el.querySelector("#ed-word-count");
-      bodyEl?.addEventListener("input", () => {
+      const syncRichBody = () => {
+        if (!bodyEl) return;
+        const plain = (bodyEl.innerText || "").trim();
+        const html = bodyEl.innerHTML;
         Store.update(s => {
           const target = s.notes.find(n => n.id === note.id);
-          if (target) { target.body = bodyEl.value; target.updated = "Baru saja"; }
+          if (target) { target.bodyHtml = html; target.body = plain; target.updated = "Baru saja"; }
         });
+        const cardPrev = el.querySelector(`[data-pick-note="${note.id}"] .note-list-preview`);
+        if (cardPrev) cardPrev.textContent = plain || "Klik untuk mulai menulis...";
         if (wcEl) {
-          const wc = bodyEl.value.trim() ? bodyEl.value.trim().split(/\s+/).length : 0;
+          const wc = plain ? plain.split(/\s+/).length : 0;
           wcEl.textContent = `${wc} kata`;
         }
         saveNow();
-      });
+      };
+      bodyEl?.addEventListener("input", syncRichBody);
 
       el.querySelectorAll("[data-fmt]").forEach(btn => {
+        btn.addEventListener("mousedown", (e) => e.preventDefault());
         btn.addEventListener("click", () => {
           if (!bodyEl) return;
-          const start = bodyEl.selectionStart ?? bodyEl.value.length;
-          const end = bodyEl.selectionEnd ?? bodyEl.value.length;
-          const selected = bodyEl.value.slice(start, end);
-          const kind = btn.dataset.fmt;
-          let inserted = "";
-          if (kind === "bold") inserted = `**${selected || "teks tebal"}**`;
-          else if (kind === "italic") inserted = `_${selected || "teks miring"}_`;
-          else if (kind === "h1") inserted = `${start > 0 && bodyEl.value[start - 1] !== "\n" ? "\n" : ""}## ${selected || "Subjudul"}\n`;
-          else if (kind === "list") inserted = `${start > 0 && bodyEl.value[start - 1] !== "\n" ? "\n" : ""}• ${selected}`;
-          bodyEl.value = bodyEl.value.slice(0, start) + inserted + bodyEl.value.slice(end);
-          bodyEl.dispatchEvent(new Event("input"));
           bodyEl.focus();
-          bodyEl.setSelectionRange(start + inserted.length, start + inserted.length);
+          const kind = btn.dataset.fmt;
+          if (kind === "bold") document.execCommand("bold", false, null);
+          else if (kind === "italic") document.execCommand("italic", false, null);
+          else if (kind === "h1") document.execCommand("formatBlock", false, "H2");
+          else if (kind === "p") document.execCommand("formatBlock", false, "P");
+          else if (kind === "list") document.execCommand("insertUnorderedList", false, null);
+          syncRichBody();
         });
       });
 

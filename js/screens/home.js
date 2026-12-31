@@ -454,56 +454,81 @@ function openQuickDeadlineModal(app) {
   });
 }
 
-/* Edit Healthy Meal Schedule Modal */
+/* Edit Healthy Meal Schedule Modal (Full CRUD: Add, Edit, Delete) */
 function openMealEditorModal(app) {
   const { Store, Icons } = window.Notesy;
-  const meals = Store.get().nutrition?.meals || [];
 
-  app.openModal(`
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <div>
-        <h3 style="font-size:18px;font-weight:800;">Atur Jadwal Makan Sehat</h3>
-        <span style="font-size:11.5px;color:var(--text-secondary);">Sesuaikan jam & menu nutrisi harianmu</span>
-      </div>
-      <button type="button" class="icon-btn" id="me-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
-    </div>
-    <form id="me-form" style="display:flex;flex-direction:column;gap:10px;">
-      ${meals.map((m, idx) => `
-        <div class="meal-edit-row">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-            <strong style="font-size:12.5px;flex:1;">${escHome(m.slot)}</strong>
-            <input type="time" class="mini-input" data-me-time="${idx}" value="${escHome(m.time)}" style="width:104px;padding:5px 8px;" />
-          </div>
-          <input type="text" class="mini-input" data-me-title="${idx}" value="${escHome(m.title)}" placeholder="Menu makanan sehat..." />
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
-            <input type="number" class="mini-input" data-me-kcal="${idx}" value="${m.kcal || 350}" placeholder="Kalori (kkal)" />
-            <input type="number" class="mini-input" data-me-prot="${idx}" value="${m.protein || 20}" placeholder="Protein (g)" />
-          </div>
+  const renderModal = () => {
+    const meals = Store.get().nutrition?.meals || [];
+    app.openModal(`
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div>
+          <h3 style="font-size:18px;font-weight:800;">Atur Jadwal Makan Sehat</h3>
+          <span style="font-size:11.5px;color:var(--text-secondary);">Tambah, edit jam & menu, atau hapus jadwal makan</span>
         </div>
-      `).join("")}
-      <button type="submit" class="btn-primary" style="margin-top:4px;">Simpan Jadwal Makan</button>
-    </form>
-  `, (mEl) => {
-    mEl.querySelector("#me-close")?.addEventListener("click", () => app.closeModal());
-    mEl.querySelector("#me-form")?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      Store.update(s => {
-        s.nutrition.meals.forEach((m, idx) => {
-          const tVal = mEl.querySelector(`[data-me-time="${idx}"]`)?.value;
-          const titleVal = mEl.querySelector(`[data-me-title="${idx}"]`)?.value?.trim();
-          const kcalVal = Number(mEl.querySelector(`[data-me-kcal="${idx}"]`)?.value || m.kcal);
-          const protVal = Number(mEl.querySelector(`[data-me-prot="${idx}"]`)?.value || m.protein);
-          if (tVal) m.time = tVal;
-          if (titleVal) m.title = titleVal;
-          m.kcal = Math.max(0, kcalVal);
-          m.protein = Math.max(0, protVal);
+        <button type="button" class="icon-btn" id="me-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+      </div>
+      <form id="me-form" style="display:flex;flex-direction:column;gap:10px;">
+        ${meals.map((m, idx) => `
+          <div class="meal-edit-row">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+              <input type="text" class="mini-input" data-me-slot="${idx}" value="${escHome(m.slot)}" placeholder="Waktu makan (e.g. Sarapan)" style="flex:1;padding:5px 8px;font-weight:700;" />
+              <input type="time" class="mini-input" data-me-time="${idx}" value="${escHome(m.time)}" style="width:100px;padding:5px 8px;" />
+              <button type="button" class="mini-act-btn danger" data-me-del="${idx}" title="Hapus jadwal makan">×</button>
+            </div>
+            <input type="text" class="mini-input" data-me-title="${idx}" value="${escHome(m.title)}" placeholder="Menu makanan sehat..." />
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+              <input type="number" class="mini-input" data-me-kcal="${idx}" value="${m.kcal || 350}" placeholder="Kalori (kkal)" />
+              <input type="number" class="mini-input" data-me-prot="${idx}" value="${m.protein || 20}" placeholder="Protein (g)" />
+            </div>
+          </div>
+        `).join("")}
+        <button type="button" class="btn-soft" id="me-add-meal" style="font-size:12.5px;">+ Tambah Jadwal Makan</button>
+        <button type="submit" class="btn-primary" style="margin-top:2px;">Simpan Jadwal Makan</button>
+      </form>
+    `, (mEl) => {
+      const captureDraft = () => {
+        Store.update(s => {
+          s.nutrition.meals.forEach((m, idx) => {
+            const slotVal = mEl.querySelector(`[data-me-slot="${idx}"]`)?.value?.trim();
+            const tVal = mEl.querySelector(`[data-me-time="${idx}"]`)?.value;
+            const titleVal = mEl.querySelector(`[data-me-title="${idx}"]`)?.value?.trim();
+            const kcalVal = Number(mEl.querySelector(`[data-me-kcal="${idx}"]`)?.value || m.kcal);
+            const protVal = Number(mEl.querySelector(`[data-me-prot="${idx}"]`)?.value || m.protein);
+            if (slotVal) m.slot = slotVal;
+            if (tVal) m.time = tVal;
+            if (titleVal !== undefined) m.title = titleVal;
+            m.kcal = Math.max(0, kcalVal);
+            m.protein = Math.max(0, protVal);
+          });
+        });
+      };
+      mEl.querySelector("#me-close")?.addEventListener("click", () => app.closeModal());
+      mEl.querySelector("#me-add-meal")?.addEventListener("click", () => {
+        captureDraft();
+        Store.update(s => {
+          s.nutrition.meals.push({ id: "m" + Date.now(), slot: "Snack / Tambahan", time: "15:00", title: "Buah segar & air putih", kcal: 180, protein: 6, done: false });
+        });
+        renderModal();
+      });
+      mEl.querySelectorAll("[data-me-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          captureDraft();
+          const idx = Number(btn.dataset.meDel);
+          Store.update(s => { s.nutrition.meals.splice(idx, 1); });
+          renderModal();
         });
       });
-      app.closeModal();
-      app.toast("🥗 Jadwal makan sehat diperbarui!");
-      app.render(true);
+      mEl.querySelector("#me-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        captureDraft();
+        app.closeModal();
+        app.toast("🥗 Jadwal makan sehat diperbarui!");
+        app.render(true);
+      });
     });
-  });
+  };
+  renderModal();
 }
 
 window.Notesy.Screens.home = () => {
@@ -614,10 +639,10 @@ window.Notesy.Screens.home = () => {
     activeTab: "home",
     html: `
       <div class="screen">
-        <!-- Top Utility Bar -->
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">Today • ${state.selectedScheduleDay}</span>
+        <!-- Top Utility Bar (Live Real-Time Date & Clock) -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">Today • ${Store.getTodayInfo().fullLabel} • <strong id="live-home-clock" style="font-variant-numeric:tabular-nums;">${Store.getTodayInfo().timeStr}</strong></span>
             <span class="ws-tag" style="margin:0;">${isDark ? "Burgundy Velvet" : "Cherry Cream"}</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;">
@@ -641,7 +666,7 @@ window.Notesy.Screens.home = () => {
           <div class="hero-top">
             <div>
               <div class="hero-date-pill">
-                ${Icons.get("calendar", 12)} WEDNESDAY • ${state.selectedScheduleDay.toUpperCase()}
+                ${Icons.get("calendar", 12)} ${Store.getTodayInfo().heroPill}
               </div>
               <h1 class="hero-greeting">${greetWord}, ${escHome(firstName)}.</h1>
               <p class="hero-sub">${pendingTasks} tasks still ahead • ${state.study.examDaysLeft} days until ${escHome(state.study.examTitle)}</p>
@@ -822,7 +847,8 @@ window.Notesy.Screens.home = () => {
                   <span style="font-size:11px;color:var(--text-muted);">${totalKcalDone} kkal • ${totalProtDone}g protein tercatat</span>
                 </div>
               </div>
-              <div style="display:flex;align-items:center;gap:6px;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="pill-btn" id="btn-edit-water-goal" style="padding:5px 10px;font-size:11px;">Target Air</button>
                 <button type="button" class="pill-btn" id="btn-edit-meals" style="padding:5px 10px;font-size:11px;">Atur Menu</button>
                 <span class="ws-tag" style="margin:0;background:var(--sky-100);color:var(--kpi-water-accent);">
                   ${state.water.glasses}/${state.water.goal} air • ${mealsDone}/${nutrition.meals.length} makan
@@ -870,19 +896,26 @@ window.Notesy.Screens.home = () => {
               </div>
             </div>
 
-            <!-- Nutrition Recommendations Checklist & Dynamic Tip -->
+            <!-- Nutrition Recommendations Checklist & Dynamic Tip (Full CRUD) -->
             <div class="nutrition-panel">
               <div class="nutrition-head">
                 <strong>Rekomendasi Nutrisi Harian</strong>
-                <span>${targetsMet}/${nutrition.targets.length} terpenuhi</span>
+                <span style="display:inline-flex;align-items:center;gap:6px;">
+                  <span>${targetsMet}/${nutrition.targets.length} terpenuhi</span>
+                  <button type="button" class="mini-act-btn" id="btn-add-nutri">+ Target</button>
+                </span>
               </div>
               <div class="nutrition-chips">
                 ${nutrition.targets.map(nt => `
-                  <button type="button" class="nutri-chip ${nt.met ? "met" : ""}" data-nutri-toggle="${nt.id}" title="${escHome(nt.tip)}">
-                    <span>${nt.met ? "✓" : "+"}</span>
-                    <strong>${escHome(nt.label)}</strong>
-                    <small>${escHome(nt.goal)}</small>
-                  </button>
+                  <span style="display:inline-flex;align-items:center;gap:3px;">
+                    <button type="button" class="nutri-chip ${nt.met ? "met" : ""}" data-nutri-toggle="${nt.id}" title="${escHome(nt.tip)}">
+                      <span>${nt.met ? "✓" : "+"}</span>
+                      <strong>${escHome(nt.label)}</strong>
+                      <small>${escHome(nt.goal)}</small>
+                    </button>
+                    <button type="button" class="mini-act-btn" data-nutri-edit="${nt.id}" title="Edit target">✎</button>
+                    <button type="button" class="mini-act-btn danger" data-nutri-del="${nt.id}" title="Hapus target">×</button>
+                  </span>
                 `).join("")}
               </div>
               <div class="nutrition-tip-box">${escHome(nutritionTip)}</div>
@@ -977,6 +1010,92 @@ window.Notesy.Screens.home = () => {
       </div>
     `,
     bind(el, app) {
+      // Live clock ticker on Today screen
+      const clockInterval = setInterval(() => {
+        const clk = document.getElementById("live-home-clock");
+        if (clk) clk.textContent = Store.getTodayInfo().timeStr;
+      }, 15000);
+
+      el.querySelector("#btn-edit-water-goal")?.addEventListener("click", () => {
+        const w = Store.get().water;
+        app.openModal(`
+          <h3 style="font-size:17px;font-weight:800;margin-bottom:12px;">Atur Target Air Minum</h3>
+          <form id="wg-home-form">
+            <div class="field-group"><label class="field-label">Target Gelas per Hari</label><div class="field-input-wrap"><input id="wgh-goal" type="number" min="2" max="20" value="${w.goal}" required /></div></div>
+            <div class="field-group"><label class="field-label">Volume per Gelas (ml)</label><div class="field-input-wrap"><input id="wgh-ml" type="number" min="100" max="1000" step="50" value="${w.mlPerGlass || 250}" required /></div></div>
+            <button type="submit" class="btn-primary">Simpan Target</button>
+          </form>
+        `, (mEl) => {
+          mEl.querySelector("#wg-home-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            Store.update(s => {
+              s.water.goal = Math.max(2, Math.min(20, Number(mEl.querySelector("#wgh-goal").value) || 8));
+              s.water.mlPerGlass = Math.max(100, Math.min(1000, Number(mEl.querySelector("#wgh-ml").value) || 250));
+            });
+            app.closeModal();
+            app.toast("💧 Target air diperbarui!");
+            app.render(true);
+          });
+        });
+      });
+
+      el.querySelector("#btn-add-nutri")?.addEventListener("click", () => {
+        app.openModal(`
+          <h3 style="font-size:17px;font-weight:800;margin-bottom:12px;">Tambah Target Nutrisi</h3>
+          <form id="na-form">
+            <div class="field-group"><label class="field-label">Nama Nutrisi</label><div class="field-input-wrap"><input id="na-lbl" placeholder="e.g. Vitamin C / Omega-3" required /></div></div>
+            <div class="field-group"><label class="field-label">Target Harian</label><div class="field-input-wrap"><input id="na-goal" placeholder="e.g. 1 porsi buah" required /></div></div>
+            <div class="field-group"><label class="field-label">Tips Singkat</label><div class="field-input-wrap"><input id="na-tip" placeholder="e.g. Jeruk, kiwi, atau jambu" /></div></div>
+            <button type="submit" class="btn-primary">Tambah Target</button>
+          </form>
+        `, (mEl) => {
+          mEl.querySelector("#na-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            Store.update(s => {
+              s.nutrition.targets.push({ id: "nt" + Date.now(), label: mEl.querySelector("#na-lbl").value.trim(), goal: mEl.querySelector("#na-goal").value.trim(), tip: mEl.querySelector("#na-tip").value.trim(), met: false });
+            });
+            app.closeModal();
+            app.toast("Target nutrisi ditambahkan!");
+            app.render(true);
+          });
+        });
+      });
+
+      el.querySelectorAll("[data-nutri-edit]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const nt = Store.get().nutrition.targets.find(x => x.id === btn.dataset.nutriEdit);
+          if (!nt) return;
+          app.openModal(`
+            <h3 style="font-size:17px;font-weight:800;margin-bottom:12px;">Edit Target Nutrisi</h3>
+            <form id="ne-form">
+              <div class="field-group"><label class="field-label">Nama</label><div class="field-input-wrap"><input id="ne-lbl" value="${escHome(nt.label)}" required /></div></div>
+              <div class="field-group"><label class="field-label">Target</label><div class="field-input-wrap"><input id="ne-goal" value="${escHome(nt.goal)}" required /></div></div>
+              <div class="field-group"><label class="field-label">Tips</label><div class="field-input-wrap"><input id="ne-tip" value="${escHome(nt.tip || "")}" /></div></div>
+              <button type="submit" class="btn-primary">Simpan</button>
+            </form>
+          `, (mEl) => {
+            mEl.querySelector("#ne-form").addEventListener("submit", (e) => {
+              e.preventDefault();
+              Store.update(s => {
+                const t = s.nutrition.targets.find(x => x.id === nt.id);
+                if (t) { t.label = mEl.querySelector("#ne-lbl").value.trim(); t.goal = mEl.querySelector("#ne-goal").value.trim(); t.tip = mEl.querySelector("#ne-tip").value.trim(); }
+              });
+              app.closeModal();
+              app.toast("Target nutrisi diperbarui!");
+              app.render(true);
+            });
+          });
+        });
+      });
+
+      el.querySelectorAll("[data-nutri-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          Store.update(s => { s.nutrition.targets = s.nutrition.targets.filter(x => x.id !== btn.dataset.nutriDel); });
+          app.toast("Target nutrisi dihapus");
+          app.render(true);
+        });
+      });
+
       el.querySelector("#btn-home-theme")?.addEventListener("click", () => {
         app.toggleTheme();
         app.render(true);
