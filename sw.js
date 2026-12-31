@@ -1,28 +1,33 @@
-/* Notesy Offline-Ready Service Worker v41 (Network-First for fresh updates) */
-const CACHE_NAME = "notesy-pwa-v41";
+/* Notesy Offline-Ready Service Worker v42 (Network-First + Native Notification Click Routing) */
+const CACHE_NAME = "notesy-pwa-v42";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./styles/tokens.css?v=15",
-  "./styles/app.css?v=41",
+  "./styles/app.css?v=42",
   "./js/icons.js?v=37",
-  "./js/store.js?v=41",
+  "./js/store.js?v=42",
   "./js/supabase-sync.js?v=41",
   "./js/themes.js?v=1",
   "./js/motion.js?v=2",
+  "./js/notifications.js?v=42",
   "./js/flashcard-importer.js?v=27",
   "./js/screens/auth.js?v=41",
-  "./js/screens/home.js?v=40",
+  "./js/screens/home.js?v=42",
   "./js/screens/workspaces.js?v=33",
   "./js/screens/social.js?v=40",
   "./js/screens/life-os.js?v=40",
   "./js/screens/life-extra.js?v=40",
   "./js/screens/bloom-views.js?v=40",
-  "./js/app.js?v=41",
+  "./js/app.js?v=42",
   "./icons/notesy-logo.png?v=12",
   "./icons/apple-touch-icon.png",
-  "./icons/icon-512.png"
+  "./icons/icon-512.png",
+  "./assets/covers/study.jpg",
+  "./assets/covers/journal.jpg",
+  "./assets/covers/finance.jpg",
+  "./assets/covers/habits.jpg"
 ];
 
 self.addEventListener("install", (event) => {
@@ -36,6 +41,25 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const route = (event.notification.data && event.notification.data.route) || "home";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ("focus" in client) {
+          client.focus();
+          client.postMessage({ type: "NOTESY_NAVIGATE", route });
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow("./");
+      }
+    })
   );
 });
 

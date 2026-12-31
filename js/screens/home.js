@@ -1,14 +1,24 @@
 /* Home (Today) Dashboard & Explore/Search Screens
-   Fuses Contoh 6 (Day Planner Pro Hero, Day Ring, KPIs, Auto-Timeline) + Contoh 1 (Water Glass, Sleep Arc, Berry Glass) */
+   Fuses Day Planner Pro Hero, Top Deadlines + Real Notifications, Food & Water Nutrition Schedule,
+   Illustrated Workspace Templates & Sleep Arc */
 window.Notesy = window.Notesy || {};
 window.Notesy.Screens = window.Notesy.Screens || {};
+
+let lastHighlightedIds = new Set();
+
+function escHome(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 
 function buildDayRingSvg(timelineItems) {
   const r = 36;
   const cx = 46, cy = 46;
   const circ = 2 * Math.PI * r;
   const segments = timelineItems.slice(0, 6).map(item => {
-    // Map hour 6..23 onto circle 0..1
     const startFrac = Math.max(0, Math.min(0.95, (item.startHour - 6) / 18));
     const durFrac = Math.max(0.04, Math.min(0.18, (item.duration || 1) / 18));
     const dashLen = durFrac * circ;
@@ -72,12 +82,10 @@ function buildSleepArcSvg(hours) {
           <stop offset="100%" stop-color="#F2B8C4"/>
         </linearGradient>
       </defs>
-      <!-- Invisible wide hit track for easy clicking/dragging along arc -->
       <path d="M 34 110 A 76 76 0 0 1 186 110" fill="none" stroke="transparent" stroke-width="34" stroke-linecap="round" />
       <path d="M 34 110 A 76 76 0 0 1 186 110" fill="none" stroke="var(--border-strong)" stroke-width="11" stroke-linecap="round" stroke-dasharray="3 6" />
       <path id="sleep-arc-fill" d="M 34 110 A 76 76 0 0 1 186 110" fill="none" stroke="url(#sleepGrad)" stroke-width="11" stroke-linecap="round"
         stroke-dasharray="${fillLen.toFixed(1)} ${halfCirc.toFixed(1)}" />
-      <!-- Draggable Knob -->
       <g id="sleep-arc-knob" class="sleep-knob">
         <circle cx="${knobX.toFixed(1)}" cy="${knobY.toFixed(1)}" r="20" fill="transparent" />
         <circle class="sleep-knob-glow" cx="${knobX.toFixed(1)}" cy="${knobY.toFixed(1)}" r="13" fill="rgba(245, 233, 208, 0.25)" />
@@ -90,8 +98,416 @@ function buildSleepArcSvg(hours) {
   `;
 }
 
+function buildNutritionRecommendation(water, nutrition) {
+  const missingTargets = (nutrition.targets || []).filter(t => !t.met);
+  const nextMeal = (nutrition.meals || []).find(m => !m.done);
+  const waterDeficit = Math.max(0, (water.goal || 8) - (water.glasses || 0));
+
+  if (!missingTargets.length && !nextMeal && waterDeficit === 0) {
+    return "✨ Keren! Semua target nutrisi, jadwal makan sehat, dan hidrasi harianmu sudah terpenuhi.";
+  }
+  if (missingTargets.length) {
+    const top = missingTargets.slice(0, 2);
+    const tipList = top.map(t => `${t.label} (${t.tip})`).join(" & ");
+    return `💡 Rekomendasi nutrisi hari ini: penuhi ${tipList}.${nextMeal ? ` Berikutnya: ${nextMeal.slot} jam ${nextMeal.time}.` : ""}`;
+  }
+  if (waterDeficit > 0) {
+    return `💧 Nutrisi sudah mantap! Tinggal ${waterDeficit} gelas air lagi untuk mencapai target harian.`;
+  }
+  return `🥗 Jadwal makan berikutnya: ${nextMeal.slot} (${nextMeal.time}) — ${nextMeal.title}.`;
+}
+
+/* Interactive Smart Day Planner Modal ("Plan My Day") */
+function openPlanMyDayModal(app) {
+  const { Store, Icons } = window.Notesy;
+  const st = Store.get();
+  let style = "balanced";
+  let startHour = st.preferences.planStart || 8;
+  let endHour = st.preferences.planEnd || 21;
+  const pendingTasks = st.tasks.filter(t => !t.done);
+  const unplannedCount = pendingTasks.filter(t => t.plannedHour === null || t.plannedHour === undefined).length;
+  let rebalance = unplannedCount === 0;
+  let selectedIds = new Set(
+    rebalance
+      ? pendingTasks.map(t => t.id)
+      : pendingTasks.filter(t => t.plannedHour === null || t.plannedHour === undefined).map(t => t.id)
+  );
+
+  function renderModal() {
+    const state = Store.get();
+    const allPending = state.tasks.filter(t => !t.done);
+    const activeDeadlines = (state.deadlines || []).filter(d => !d.done);
+    const preview = Store.smartPlanDay({
+      style,
+      startHour,
+      endHour,
+      rebalance,
+      taskIds: Array.from(selectedIds),
+      commit: false
+    });
+
+    const hourOpts = (sel) => {
+      let out = "";
+      for (let h = 6; h <= 22; h++) {
+        out += `<option value="${h}" ${h === sel ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`;
+      }
+      return out;
+    };
+
+    app.openModal(`
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div>
+          <h3 style="font-size:18px;font-weight:800;line-height:1.15;">✨ Smart Plan My Day</h3>
+          <span style="font-size:11.5px;color:var(--text-secondary);">Susun tugas ke jam kosong otomatis (hindari bentrok kelas & jam makan siang)</span>
+        </div>
+        <button type="button" class="icon-btn" id="pm-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+      </div>
+
+      <!-- Quick Add inside Planner -->
+      <form id="pm-quick-add" style="display:flex;gap:7px;margin-bottom:12px;">
+        <input id="pm-new-task" class="mini-input" style="flex:1;" placeholder="+ Tambah tugas baru untuk hari ini..." autocomplete="off" />
+        <button type="submit" class="pill-btn brand" style="padding:7px 13px;">Tambah</button>
+      </form>
+
+      <!-- Planning Style -->
+      <div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:6px;">Gaya Penjadwalan</div>
+      <div class="pm-style-grid">
+        ${[
+          { id: "balanced", emoji: "⚡", title: "Seimbang", sub: "Pagi, siang & sore" },
+          { id: "morning", emoji: "☀️", title: "Fokus Pagi", sub: "Slot awal dulu" },
+          { id: "light", emoji: "🌿", title: "Santai", sub: "Jeda lega (2 jam)" }
+        ].map(opt => `
+          <button type="button" class="pm-style-card ${style === opt.id ? "active" : ""}" data-pm-style="${opt.id}">
+            <span>${opt.emoji}</span>
+            <strong>${opt.title}</strong>
+            <small>${opt.sub}</small>
+          </button>
+        `).join("")}
+      </div>
+
+      <!-- Active Hours + Mode Toggle -->
+      <div class="pm-controls-row">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:11.5px;font-weight:700;color:var(--text-secondary);">Jam aktif:</span>
+          <select id="pm-start" class="mini-input" style="width:86px;padding:5px 8px;">${hourOpts(startHour)}</select>
+          <span style="font-size:11px;color:var(--text-muted);">s/d</span>
+          <select id="pm-end" class="mini-input" style="width:86px;padding:5px 8px;">${hourOpts(endHour)}</select>
+        </div>
+        <button type="button" class="pill-btn ${rebalance ? "active-chip" : ""}" id="pm-rebalance" style="font-size:11px;padding:6px 10px;">
+          ${rebalance ? "✓ Susun ulang semua tugas" : "○ Hanya tugas belum terjadwal"}
+        </button>
+      </div>
+
+      <!-- Tasks Selection -->
+      <div style="margin-top:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <span style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);">Tugas yang Akan Dijadwalkan (${selectedIds.size}/${allPending.length})</span>
+          <button type="button" class="section-link" id="pm-select-all" style="font-size:11px;">Pilih semua</button>
+        </div>
+        <div class="pm-task-list">
+          ${allPending.length ? allPending.map(t => {
+            const checked = selectedIds.has(t.id);
+            const curSlot = t.plannedHour !== null && t.plannedHour !== undefined ? Store.formatHour(t.plannedHour) : "Belum terjadwal";
+            return `
+              <button type="button" class="pm-task-row ${checked ? "selected" : ""}" data-pm-task="${t.id}">
+                <span class="check-box ${checked ? "checked" : ""}">${Icons.get("check", 11, 2.8)}</span>
+                <span style="flex:1;text-align:left;font-size:12.5px;font-weight:600;">${escHome(t.text)}</span>
+                <span class="ws-tag" style="margin:0;">${curSlot}</span>
+              </button>
+            `;
+          }).join("") : `<p style="font-size:12px;color:var(--text-secondary);padding:8px;">Semua tugas hari ini sudah selesai! Tambahkan tugas baru di atas atau tarik dari deadline di bawah.</p>`}
+        </div>
+      </div>
+
+      <!-- Pull from Upcoming Deadlines -->
+      ${activeDeadlines.length ? `
+        <div style="margin-top:11px;">
+          <div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:6px;">Tarik dari Deadline Aktif ke Hari Ini</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${activeDeadlines.slice(0, 4).map(d => `
+              <button type="button" class="pill-btn" data-pm-pull-dl="${d.id}" style="font-size:11px;padding:5px 10px;">
+                + ${escHome(d.title.slice(0, 28))}${d.title.length > 28 ? "…" : ""}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      ` : ""}
+
+      <!-- Live Schedule Preview -->
+      <div class="pm-preview-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <strong style="font-size:12px;">Pratinjau Jadwal Otomatis</strong>
+          <span style="font-size:11px;color:var(--text-secondary);">${preview.count} slot siap ditempatkan</span>
+        </div>
+        ${preview.assignments.length ? `
+          <div class="pm-preview-list">
+            ${preview.assignments.map(a => `
+              <div class="pm-preview-chip">
+                <strong>${a.timeLabel}</strong>
+                <span>${escHome(a.text)}</span>
+              </div>
+            `).join("")}
+          </div>
+        ` : `<p style="font-size:11.5px;color:var(--text-secondary);">Pilih minimal 1 tugas atau aktifkan "Susun ulang semua tugas" untuk melihat hasil jadwal otomatis.</p>`}
+      </div>
+
+      <button type="button" class="btn-primary" id="pm-apply" style="margin-top:12px;height:44px;" ${preview.count === 0 ? "disabled" : ""}>
+        ✨ Terapkan ${preview.count > 0 ? preview.count + " Jadwal" : "Jadwal"} ke Hari Ini
+      </button>
+    `, (mEl) => {
+      mEl.querySelector("#pm-close")?.addEventListener("click", () => app.closeModal());
+
+      mEl.querySelectorAll("[data-pm-style]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          style = btn.dataset.pmStyle;
+          renderModal();
+        });
+      });
+
+      mEl.querySelector("#pm-start")?.addEventListener("change", (e) => {
+        startHour = Number(e.target.value);
+        if (endHour <= startHour + 1) endHour = Math.min(23, startHour + 2);
+        renderModal();
+      });
+
+      mEl.querySelector("#pm-end")?.addEventListener("change", (e) => {
+        endHour = Number(e.target.value);
+        if (endHour <= startHour + 1) startHour = Math.max(6, endHour - 2);
+        renderModal();
+      });
+
+      mEl.querySelector("#pm-rebalance")?.addEventListener("click", () => {
+        rebalance = !rebalance;
+        const list = Store.get().tasks.filter(t => !t.done);
+        selectedIds = new Set(
+          rebalance
+            ? list.map(t => t.id)
+            : list.filter(t => t.plannedHour === null || t.plannedHour === undefined).map(t => t.id)
+        );
+        renderModal();
+      });
+
+      mEl.querySelector("#pm-select-all")?.addEventListener("click", () => {
+        rebalance = true;
+        selectedIds = new Set(Store.get().tasks.filter(t => !t.done).map(t => t.id));
+        renderModal();
+      });
+
+      mEl.querySelectorAll("[data-pm-task]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.pmTask;
+          const task = Store.get().tasks.find(t => t.id === id);
+          if (selectedIds.has(id)) {
+            selectedIds.delete(id);
+          } else {
+            selectedIds.add(id);
+            if (task && task.plannedHour !== null && task.plannedHour !== undefined) {
+              rebalance = true;
+            }
+          }
+          renderModal();
+        });
+      });
+
+      mEl.querySelector("#pm-quick-add")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const inp = mEl.querySelector("#pm-new-task");
+        const val = inp.value.trim();
+        if (!val) return;
+        const added = Store.quickAddAndPlan(val, { autoSlot: false });
+        if (added?.task) selectedIds.add(added.task.id);
+        renderModal();
+      });
+
+      mEl.querySelectorAll("[data-pm-pull-dl]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const dl = (Store.get().deadlines || []).find(d => d.id === btn.dataset.pmPullDl);
+          if (!dl) return;
+          const added = Store.quickAddAndPlan(dl.title, { category: dl.area || "Deadline", autoSlot: false });
+          if (added?.task) selectedIds.add(added.task.id);
+          app.toast(`Ditambahkan "${dl.title}" ke rencana hari ini`);
+          renderModal();
+        });
+      });
+
+      mEl.querySelector("#pm-apply")?.addEventListener("click", () => {
+        const res = Store.smartPlanDay({
+          style,
+          startHour,
+          endHour,
+          rebalance,
+          taskIds: Array.from(selectedIds),
+          commit: true
+        });
+        lastHighlightedIds = new Set(res.placedIds);
+        setTimeout(() => { lastHighlightedIds.clear(); }, 4200);
+        window.Notesy.Themes?.playPop(640);
+        app.closeModal();
+        app.toast(`✨ ${res.count} tugas berhasil dijadwalkan ke timeline!`);
+        app.render(true);
+        setTimeout(() => {
+          document.getElementById("home-timeline-card")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }, 120);
+      });
+    });
+  }
+
+  renderModal();
+}
+
+/* Quick Add Deadline Modal (with Reminder Time) */
+function openQuickDeadlineModal(app) {
+  const { Store, Icons, Notifications } = window.Notesy;
+  const today = new Date();
+  const nextWeek = new Date(today.getTime() + 3 * 86400000);
+  const defaultDate = `${nextWeek.getFullYear()}-${String(nextWeek.getMonth() + 1).padStart(2, "0")}-${String(nextWeek.getDate()).padStart(2, "0")}`;
+
+  app.openModal(`
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <div>
+        <h3 style="font-size:18px;font-weight:800;">Tambah Deadline Baru</h3>
+        <span style="font-size:11.5px;color:var(--text-secondary);">Otomatis muncul di bagian atas & kirim notifikasi pengingat</span>
+      </div>
+      <button type="button" class="icon-btn" id="qdl-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+    </div>
+    <form id="qdl-form">
+      <div class="field-group">
+        <label class="field-label">Judul Tugas / Deadline</label>
+        <div class="field-input-wrap"><input id="qdl-title" placeholder="Contoh: Submit Laporan Statistika" required /></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="field-group">
+          <label class="field-label">Tanggal Jatuh Tempo</label>
+          <div class="field-input-wrap"><input id="qdl-date" type="date" value="${defaultDate}" required /></div>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Jam Pengingat</label>
+          <div class="field-input-wrap"><input id="qdl-time" type="time" value="09:00" /></div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="field-group">
+          <label class="field-label">Kategori</label>
+          <select id="qdl-area" class="mini-input" style="height:44px;">
+            <option value="Kuliah">Kuliah</option>
+            <option value="Proyek">Proyek</option>
+            <option value="Personal">Personal</option>
+            <option value="Administrasi">Administrasi</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Prioritas</label>
+          <select id="qdl-prio" class="mini-input" style="height:44px;">
+            <option value="P1">P1 — Penting</option>
+            <option value="P2" selected>P2 — Menengah</option>
+            <option value="P3">P3 — Santai</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Langkah Berikutnya (Opsional)</label>
+        <div class="field-input-wrap"><input id="qdl-next" placeholder="Contoh: Buat kerangka bab 1 dulu" /></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;margin-bottom:14px;cursor:pointer;">
+        <input id="qdl-remind" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--rose-600);" />
+        Aktifkan notifikasi pengingat H-1 & Hari H
+      </label>
+      <button type="submit" class="btn-primary">Simpan Deadline & Aktifkan Pengingat</button>
+    </form>
+  `, (mEl) => {
+    mEl.querySelector("#qdl-close")?.addEventListener("click", () => app.closeModal());
+    mEl.querySelector("#qdl-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = mEl.querySelector("#qdl-title").value.trim();
+      const deadline = mEl.querySelector("#qdl-date").value;
+      const remindTime = mEl.querySelector("#qdl-time").value || "09:00";
+      const area = mEl.querySelector("#qdl-area").value;
+      const priority = mEl.querySelector("#qdl-prio").value;
+      const nextAction = mEl.querySelector("#qdl-next").value.trim();
+      const remind = mEl.querySelector("#qdl-remind").checked;
+      if (!title || !deadline) return;
+
+      Store.update(s => {
+        if (!Array.isArray(s.deadlines)) s.deadlines = [];
+        s.deadlines.unshift({
+          id: "dl" + Date.now(),
+          title,
+          area,
+          deadline,
+          remindTime,
+          remind,
+          nextAction,
+          priority,
+          progress: 0,
+          done: false
+        });
+      });
+
+      if (remind && Notifications && Notifications.getPermission() === "default") {
+        await Notifications.requestPermission();
+      }
+      Notifications?.checkScheduledAlerts();
+      app.closeModal();
+      app.toast(`📌 Deadline "${title}" tersimpan!`);
+      app.render(true);
+    });
+  });
+}
+
+/* Edit Healthy Meal Schedule Modal */
+function openMealEditorModal(app) {
+  const { Store, Icons } = window.Notesy;
+  const meals = Store.get().nutrition?.meals || [];
+
+  app.openModal(`
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <div>
+        <h3 style="font-size:18px;font-weight:800;">Atur Jadwal Makan Sehat</h3>
+        <span style="font-size:11.5px;color:var(--text-secondary);">Sesuaikan jam & menu nutrisi harianmu</span>
+      </div>
+      <button type="button" class="icon-btn" id="me-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+    </div>
+    <form id="me-form" style="display:flex;flex-direction:column;gap:10px;">
+      ${meals.map((m, idx) => `
+        <div class="meal-edit-row">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+            <strong style="font-size:12.5px;flex:1;">${escHome(m.slot)}</strong>
+            <input type="time" class="mini-input" data-me-time="${idx}" value="${escHome(m.time)}" style="width:104px;padding:5px 8px;" />
+          </div>
+          <input type="text" class="mini-input" data-me-title="${idx}" value="${escHome(m.title)}" placeholder="Menu makanan sehat..." />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+            <input type="number" class="mini-input" data-me-kcal="${idx}" value="${m.kcal || 350}" placeholder="Kalori (kkal)" />
+            <input type="number" class="mini-input" data-me-prot="${idx}" value="${m.protein || 20}" placeholder="Protein (g)" />
+          </div>
+        </div>
+      `).join("")}
+      <button type="submit" class="btn-primary" style="margin-top:4px;">Simpan Jadwal Makan</button>
+    </form>
+  `, (mEl) => {
+    mEl.querySelector("#me-close")?.addEventListener("click", () => app.closeModal());
+    mEl.querySelector("#me-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      Store.update(s => {
+        s.nutrition.meals.forEach((m, idx) => {
+          const tVal = mEl.querySelector(`[data-me-time="${idx}"]`)?.value;
+          const titleVal = mEl.querySelector(`[data-me-title="${idx}"]`)?.value?.trim();
+          const kcalVal = Number(mEl.querySelector(`[data-me-kcal="${idx}"]`)?.value || m.kcal);
+          const protVal = Number(mEl.querySelector(`[data-me-prot="${idx}"]`)?.value || m.protein);
+          if (tVal) m.time = tVal;
+          if (titleVal) m.title = titleVal;
+          m.kcal = Math.max(0, kcalVal);
+          m.protein = Math.max(0, protVal);
+        });
+      });
+      app.closeModal();
+      app.toast("🥗 Jadwal makan sehat diperbarui!");
+      app.render(true);
+    });
+  });
+}
+
 window.Notesy.Screens.home = () => {
-  const { Icons, Store } = window.Notesy;
+  const { Icons, Store, Notifications } = window.Notesy;
   const state = Store.get();
   const isDark = state.theme === "dark";
   const hStats = Store.getHabitStats();
@@ -112,31 +528,58 @@ window.Notesy.Screens.home = () => {
   const waterLiters = ((state.water.glasses * state.water.mlPerGlass) / 1000).toFixed(2);
   const goalLiters = ((state.water.goal * state.water.mlPerGlass) / 1000).toFixed(1);
 
+  const nutrition = state.nutrition || { meals: [], targets: [] };
+  const mealsDone = nutrition.meals.filter(m => m.done).length;
+  const totalKcalDone = nutrition.meals.filter(m => m.done).reduce((sum, m) => sum + (m.kcal || 0), 0);
+  const totalProtDone = nutrition.meals.filter(m => m.done).reduce((sum, m) => sum + (m.protein || 0), 0);
+  const targetsMet = nutrition.targets.filter(t => t.met).length;
+  const nutritionTip = buildNutritionRecommendation(state.water, nutrition);
+
   const sleepLabel = formatSleepHours(state.sleep.hours);
   const wakeTimeLive = calcWakeTime(state.sleep.bedTime, state.sleep.hours);
-
   const nextBlock = timeline.find(i => !i.done) || timeline[0];
 
+  // Active deadlines sorted by nearest date first
+  const activeDeadlines = (state.deadlines || [])
+    .filter(d => !d.done)
+    .slice()
+    .sort((a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999"));
+
+  const notifPerm = Notifications?.getPermission ? Notifications.getPermission() : "default";
+
+  // Illustrated Workspace Template Cards
   const boards = [
     {
       id: "study", tag: "Student Hub", title: "Flashcards & Grades",
       sub: `${state.study.examDaysLeft}d to ${state.study.examTitle}`,
-      bg: "linear-gradient(135deg, #F5E9D0 0%, #E7D2B0 100%)", color: "#5B000A", ic: "gradCap"
+      cover: "assets/covers/study.jpg",
+      bg: "linear-gradient(135deg, #F5E9D0 0%, #E7D2B0 100%)",
+      color: "#5B000A", ic: "gradCap",
+      badge: "Cards • GPA"
     },
     {
       id: "journaling", tag: "Journal", title: "Journaling",
       sub: `Jul ${state.journal.selectedDate} • Mood: ${state.journal.mood}`,
-      bg: "linear-gradient(135deg, #F4DFE3 0%, #DAA8B1 100%)", color: "#5B000A", ic: "book"
+      cover: "assets/covers/journal.jpg",
+      bg: "linear-gradient(135deg, #F4DFE3 0%, #DAA8B1 100%)",
+      color: "#5B000A", ic: "book",
+      badge: "Diary • Mood"
     },
     {
       id: "finance", tag: "Finance", title: "Financial Records",
       sub: `${Store.formatShortIDR(fin.balance)} balance`,
-      bg: "linear-gradient(135deg, #ECEFF6 0%, #DCE0EB 100%)", color: "#49577A", ic: "wallet"
+      cover: "assets/covers/finance.jpg",
+      bg: "linear-gradient(135deg, #ECEFF6 0%, #DCE0EB 100%)",
+      color: "#49577A", ic: "wallet",
+      badge: "Cashflow • Jars"
     },
     {
       id: "habits", tag: "Wellness", title: "Habits & Streaks",
       sub: `${hStats.doneToday}/${hStats.total} done today`,
-      bg: "linear-gradient(135deg, #F2D3DA 0%, #DA6C81 100%)", color: "#5B000A", ic: "flame"
+      cover: "assets/covers/habits.jpg",
+      bg: "linear-gradient(135deg, #F2D3DA 0%, #DA6C81 100%)",
+      color: "#5B000A", ic: "flame",
+      badge: "Streaks • Daily"
     }
   ];
 
@@ -154,15 +597,15 @@ window.Notesy.Screens.home = () => {
   }
 
   function renderSwimBlocks(list, offset = 0) {
-    if (!list.length) return `<div class="swim-empty">Free gap — tap "Plan my day" to fill</div>`;
+    if (!list.length) return `<div class="swim-empty">Slot kosong — klik "Plan my day" untuk isi otomatis</div>`;
     return list.map((item, i) => `
-      <div class="t-block ${pickTone(item, offset + i)} ${item.done ? "done" : ""}" data-block-id="${item.id}" data-block-kind="${item.kind}">
+      <div class="t-block ${pickTone(item, offset + i)} ${item.done ? "done" : ""} ${lastHighlightedIds.has(item.id) ? "just-planned" : ""}" data-block-id="${item.id}" data-block-kind="${item.kind}">
         <div class="t-block-top">
           <span>${item.timeLabel}</span>
           <span>${item.done ? "✓ DONE" : (item.kind === "course" ? "CLASS" : "TASK")}</span>
         </div>
-        <strong>${item.title}</strong>
-        <span>${item.subtitle}</span>
+        <strong>${escHome(item.title)}</strong>
+        <span>${escHome(item.subtitle)}</span>
       </div>
     `).join("");
   }
@@ -171,7 +614,7 @@ window.Notesy.Screens.home = () => {
     activeTab: "home",
     html: `
       <div class="screen">
-        <!-- Mobile Top Utility Bar (Desktop uses Sidebar) -->
+        <!-- Top Utility Bar -->
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
           <div style="display:flex;align-items:center;gap:8px;">
             <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">Today • ${state.selectedScheduleDay}</span>
@@ -184,14 +627,14 @@ window.Notesy.Screens.home = () => {
             <button class="icon-btn accent" id="btn-home-ai" title="Ask Notesy Assistant">
               ${Icons.get("sparkle", 17)}
             </button>
-            <button class="icon-btn" id="btn-home-notif" title="Notifications" style="position:relative;">
+            <button class="icon-btn" id="btn-home-notif" title="Pusat Notifikasi & Pengingat" style="position:relative;">
               ${Icons.get("bell", 17)}
-              <span style="position:absolute;top:9px;right:10px;width:7px;height:7px;border-radius:50%;background:var(--rose-600);"></span>
+              <span class="notif-count-badge" data-notif-badge style="display:none;">0</span>
             </button>
           </div>
         </div>
 
-        <!-- ILLUSTRATED LIVING DAY HERO (Contoh 6!) -->
+        <!-- ILLUSTRATED LIVING DAY HERO -->
         <section class="day-hero">
           ${Icons.heroLandscape(isDark)}
           <div class="hero-overlay"></div>
@@ -200,29 +643,89 @@ window.Notesy.Screens.home = () => {
               <div class="hero-date-pill">
                 ${Icons.get("calendar", 12)} WEDNESDAY • ${state.selectedScheduleDay.toUpperCase()}
               </div>
-              <h1 class="hero-greeting">${greetWord}, ${firstName}.</h1>
-              <p class="hero-sub">${pendingTasks} tasks still ahead • ${state.study.examDaysLeft} days until ${state.study.examTitle}</p>
+              <h1 class="hero-greeting">${greetWord}, ${escHome(firstName)}.</h1>
+              <p class="hero-sub">${pendingTasks} tasks still ahead • ${state.study.examDaysLeft} days until ${escHome(state.study.examTitle)}</p>
             </div>
             <div class="hero-ring-card" id="hero-ring-jump" style="cursor:pointer;" title="Open Full Schedule">
               ${buildDayRingSvg(timeline)}
               <div class="day-ring-meta">
                 <small>Up Next</small>
                 <strong>${nextBlock ? nextBlock.timeLabel : "Free"}</strong>
-                <span title="${nextBlock ? nextBlock.title : "All clear!"}">${nextBlock ? nextBlock.title : "All clear!"}</span>
+                <span title="${nextBlock ? escHome(nextBlock.title) : "All clear!"}">${nextBlock ? escHome(nextBlock.title) : "All clear!"}</span>
               </div>
             </div>
           </div>
 
+          <!-- Smarter Hero Quick-Add & Plan My Day Bar -->
           <form class="hero-capture-bar" id="hero-quick-form">
             <span style="color:var(--rose-500);display:grid;place-items:center;">${Icons.get("plus", 17, 2.4)}</span>
-            <input id="hero-quick-input" type="text" placeholder="Add a task to your day (e.g. Finish Statistics quiz)..." autocomplete="off" />
-            <button type="button" class="pill-btn violet" id="btn-hero-plan">
-              ${Icons.get("wand", 13)} Plan my day
+            <input id="hero-quick-input" type="text" placeholder="Ketik tugas lalu Enter untuk langsung dijadwalkan..." autocomplete="off" />
+            <button type="submit" class="pill-btn" id="btn-hero-quick-add" style="padding:7px 11px;font-size:11.5px;">
+              + Slot
+            </button>
+            <button type="button" class="pill-btn violet" id="btn-hero-plan" title="Buka Smart Day Planner untuk atur ulang & pilih gaya jadwal">
+              ${Icons.get("wand", 13)} Plan my day${unplanned.length ? ` (${unplanned.length})` : ""}
             </button>
           </form>
         </section>
 
-        <!-- 4 PASTEL / GLASS KPI CARDS (Contoh 6!) -->
+        <!-- TOP DEADLINES & ACTIVE REMINDERS (Moved to top so users never forget!) -->
+        <section class="card top-deadlines-card" id="home-deadlines-card">
+          <div class="top-dl-head">
+            <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+              <span class="top-dl-icon">${Icons.get("bell", 16)}</span>
+              <div style="min-width:0;">
+                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                  <strong style="font-size:14.5px;">Upcoming Deadlines</strong>
+                  <span class="ws-tag" style="margin:0;">${activeDeadlines.length} aktif</span>
+                </div>
+                <span style="font-size:11px;color:var(--text-secondary);">
+                  ${notifPerm === "granted" ? "🔔 Notifikasi perangkat aktif" : "Tap ikon lonceng untuk aktifkan pengingat otomatis"}
+                </span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+              <button type="button" class="pill-btn brand" id="btn-top-add-dl" style="padding:6px 11px;font-size:11px;">
+                ${Icons.get("plus", 12, 2.6)} Deadline
+              </button>
+              <button type="button" class="section-link" data-open="checkin" style="font-size:11.5px;">Lihat semua</button>
+            </div>
+          </div>
+
+          ${activeDeadlines.length ? `
+            <div class="top-dl-list">
+              ${activeDeadlines.slice(0, 4).map(d => {
+                const cd = Notifications?.formatCountdown ? Notifications.formatCountdown(d.deadline) : { label: d.deadline, tone: "calm" };
+                const remindOn = d.remind !== false;
+                return `
+                  <div class="top-dl-row">
+                    <button type="button" class="check-box" data-home-dl-done="${d.id}" title="Tandai selesai">
+                      ${Icons.get("check", 11, 2.8)}
+                    </button>
+                    <span class="prio-badge prio-${(d.priority || "p2").toLowerCase()}">${escHome(d.priority || "P2")}</span>
+                    <button type="button" class="top-dl-main" data-open="checkin">
+                      <strong>${escHome(d.title)}</strong>
+                      <span>${escHome(d.area)} • ${escHome(d.deadline)}${d.remindTime ? ` (${escHome(d.remindTime)})` : ""}</span>
+                    </button>
+                    <span class="dl-cd-pill tone-${cd.tone}">${escHome(cd.label)}</span>
+                    <button type="button" class="dl-bell-btn ${remindOn ? "on" : ""}" data-home-dl-remind="${d.id}" title="${remindOn ? "Notifikasi aktif (klik untuk matikan)" : "Notifikasi nonaktif (klik untuk aktifkan)"}">
+                      ${Icons.get("bell", 13)}
+                    </button>
+                    <button type="button" class="pill-btn" data-home-dl-slot="${d.id}" title="Masukkan ke jadwal hari ini" style="padding:4px 8px;font-size:10.5px;">
+                      + Hari ini
+                    </button>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          ` : `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:14px;background:var(--bg-subtle);margin-top:8px;">
+              <span style="font-size:12px;font-weight:600;color:var(--text-secondary);">✨ Semua deadline beres! Tambah deadline baru biar selalu diingatkan.</span>
+            </div>
+          `}
+        </section>
+
+        <!-- 4 PASTEL / GLASS KPI CARDS -->
         <section class="kpi-grid">
           <button class="kpi-card water" id="kpi-water-tap" title="Tap to add +1 glass of water">
             <div class="kpi-head">
@@ -265,8 +768,8 @@ window.Notesy.Screens.home = () => {
           </button>
         </section>
 
-        <!-- YOUR DAY VISUAL TIMELINE (Contoh 6 "It plans for you"!) -->
-        <section class="card timeline-card">
+        <!-- YOUR DAY VISUAL TIMELINE -->
+        <section class="card timeline-card" id="home-timeline-card">
           <div class="timeline-head">
             <div>
               <h2>Your day</h2>
@@ -274,7 +777,7 @@ window.Notesy.Screens.home = () => {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="pill-btn" data-open="schedule">${Icons.get("calendar", 13)} Full Schedule</button>
-              <button class="pill-btn brand" id="btn-timeline-plan">${Icons.get("sparkle", 13)} Plan my day</button>
+              <button class="pill-btn brand" id="btn-timeline-plan">${Icons.get("sparkle", 13)} Smart Plan</button>
             </div>
           </div>
 
@@ -282,16 +785,15 @@ window.Notesy.Screens.home = () => {
             <div class="unplanned-strip">
               <span class="unplanned-label">To plan</span>
               ${unplanned.map(t => `
-                <button class="unplanned-pill" data-plan-one="${t.id}" title="Click to schedule into next free slot">
-                  <span class="unplanned-dot" style="background:${t.color || "#e11d62"};"></span>
-                  ${t.text}
+                <button class="unplanned-pill" data-plan-one="${t.id}" title="Klik untuk langsung isi ke jam kosong berikutnya">
+                  <span class="unplanned-dot" style="background:${t.color || "#BF2B54"};"></span>
+                  ${escHome(t.text)}
                 </button>
               `).join("")}
             </div>
           ` : `
             <div class="unplanned-strip" style="justify-content:space-between;">
-              <span style="font-size:12px;font-weight:700;color:var(--kpi-finance-accent);">✓ All tasks placed into your timeline!</span>
-              <button class="section-link" id="btn-unplan-demo" style="font-size:11.5px;">Reset demo tasks</button>
+              <span style="font-size:12px;font-weight:700;color:var(--kpi-finance-accent);">✓ Semua tugas terjadwal! Klik "Smart Plan" untuk atur ulang gaya jadwal atau tarik deadline.</span>
             </div>
           `}
 
@@ -301,41 +803,89 @@ window.Notesy.Screens.home = () => {
           </div>
           <div class="swimlane">
             <div class="swim-label"><strong>Afternoon</strong><span>12:00–17:00</span></div>
-            <div class="swim-blocks">${renderSwimBlocks(afternoonItems)}</div>
+            <div class="swim-blocks">${renderSwimBlocks(afternoonItems, 2)}</div>
           </div>
           <div class="swimlane">
             <div class="swim-label"><strong>Evening</strong><span>17:00–22:00</span></div>
-            <div class="swim-blocks">${renderSwimBlocks(eveningItems)}</div>
+            <div class="swim-blocks">${renderSwimBlocks(eveningItems, 4)}</div>
           </div>
         </section>
 
-        <!-- TACTILE WELLNESS ROW (Contoh 1 Signature: Water Glass + Sleep Arc!) -->
-        <section class="wellness-row">
-          <div class="card">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
+        <!-- TACTILE WELLNESS ROW: FOOD & WATER (Hydration + Healthy Meal Schedule + Nutrition Targets) + SLEEP -->
+        <section class="wellness-row wellness-rich">
+          <div class="card food-water-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <div style="display:flex;align-items:center;gap:8px;">
                 <span style="width:30px;height:30px;border-radius:10px;background:var(--sky-100);color:var(--kpi-water-accent);display:grid;place-items:center;">${Icons.get("droplet", 16)}</span>
-                <strong style="font-size:15px;">Food & water</strong>
-              </div>
-              <span class="ws-tag" style="margin:0;background:var(--sky-100);color:var(--kpi-water-accent);">
-                ${state.water.glasses >= state.water.goal ? "Goal hit! ✨" : "Getting there"}
-              </span>
-            </div>
-
-            <div class="water-widget-body">
-              <div class="glass-vessel" id="water-glass-tap" title="Tap glass to add +1">
-                <div class="glass-liquid" style="height:${waterPct}%;"></div>
-                <div class="glass-shine"></div>
-              </div>
-              <div class="water-readout">
-                <div class="mono-big">${state.water.glasses} <span style="font-size:13px;font-weight:600;color:var(--text-muted);">of ${state.water.goal} glasses</span></div>
-                <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">${waterLiters} of ${goalLiters} L daily goal</div>
-                <div class="water-actions">
-                  <button class="pill-btn brand" id="btn-w-glass">+ glass</button>
-                  <button class="pill-btn" id="btn-w-bottle">+ 0.5L</button>
-                  <button class="pill-btn" id="btn-w-undo">Undo</button>
+                <div>
+                  <strong style="font-size:15px;display:block;line-height:1.15;">Food & water</strong>
+                  <span style="font-size:11px;color:var(--text-muted);">${totalKcalDone} kkal • ${totalProtDone}g protein tercatat</span>
                 </div>
               </div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <button type="button" class="pill-btn" id="btn-edit-meals" style="padding:5px 10px;font-size:11px;">Atur Menu</button>
+                <span class="ws-tag" style="margin:0;background:var(--sky-100);color:var(--kpi-water-accent);">
+                  ${state.water.glasses}/${state.water.goal} air • ${mealsDone}/${nutrition.meals.length} makan
+                </span>
+              </div>
+            </div>
+
+            <div class="food-water-grid">
+              <!-- Left: Hydration Glass -->
+              <div class="water-widget-body">
+                <div class="glass-vessel" id="water-glass-tap" title="Tap gelas untuk +1">
+                  <div class="glass-liquid" style="height:${waterPct}%;"></div>
+                  <div class="glass-shine"></div>
+                </div>
+                <div class="water-readout">
+                  <div class="mono-big">${state.water.glasses} <span style="font-size:13px;font-weight:600;color:var(--text-muted);">of ${state.water.goal} glasses</span></div>
+                  <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">${waterLiters} of ${goalLiters} L daily goal</div>
+                  <div class="water-actions">
+                    <button class="pill-btn brand" id="btn-w-glass">+ glass</button>
+                    <button class="pill-btn" id="btn-w-bottle">+ 0.5L</button>
+                    <button class="pill-btn" id="btn-w-undo">Undo</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Healthy Meal Schedule -->
+              <div class="meal-schedule-col">
+                <div class="meal-col-head">
+                  <strong>Jadwal Makan Sehat</strong>
+                  <span>${mealsDone}/${nutrition.meals.length} selesai</span>
+                </div>
+                <div class="meal-list">
+                  ${nutrition.meals.map(m => `
+                    <button type="button" class="meal-row ${m.done ? "is-done" : ""}" data-meal-toggle="${m.id}">
+                      <span class="check-box ${m.done ? "checked" : ""}">${Icons.get("check", 11, 2.8)}</span>
+                      <span class="meal-time">${escHome(m.time)}</span>
+                      <div class="meal-info">
+                        <strong>${escHome(m.slot)}</strong>
+                        <span>${escHome(m.title)}</span>
+                      </div>
+                      <span class="meal-macro">${m.kcal} kkal</span>
+                    </button>
+                  `).join("")}
+                </div>
+              </div>
+            </div>
+
+            <!-- Nutrition Recommendations Checklist & Dynamic Tip -->
+            <div class="nutrition-panel">
+              <div class="nutrition-head">
+                <strong>Rekomendasi Nutrisi Harian</strong>
+                <span>${targetsMet}/${nutrition.targets.length} terpenuhi</span>
+              </div>
+              <div class="nutrition-chips">
+                ${nutrition.targets.map(nt => `
+                  <button type="button" class="nutri-chip ${nt.met ? "met" : ""}" data-nutri-toggle="${nt.id}" title="${escHome(nt.tip)}">
+                    <span>${nt.met ? "✓" : "+"}</span>
+                    <strong>${escHome(nt.label)}</strong>
+                    <small>${escHome(nt.goal)}</small>
+                  </button>
+                `).join("")}
+              </div>
+              <div class="nutrition-tip-box">${escHome(nutritionTip)}</div>
             </div>
           </div>
 
@@ -359,65 +909,41 @@ window.Notesy.Screens.home = () => {
             <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
               ${state.sleep.checks.map(ch => `
                 <button class="pill-btn ${ch.done ? "active-chip" : ""}" data-sleep-chk="${ch.id}" style="font-size:11px;padding:6px 10px;">
-                  ${ch.done ? "✓" : "○"} ${ch.text}
+                  ${ch.done ? "✓" : "○"} ${escHome(ch.text)}
                 </button>
               `).join("")}
             </div>
           </div>
         </section>
 
-        <!-- WORKSPACES + RECENT NOTES BENTO -->
-        <section class="bento-2col">
-          <div>
-            <div class="section-row" style="margin-top:4px;">
-              <h2>My Workspaces</h2>
-              <button class="section-link" data-open="search">Explore all</button>
-            </div>
-            <div class="workspace-grid">
-              ${boards.map(b => `
-                <button class="ws-card" data-open="${b.id}">
-                  <div class="ws-cover" style="background:${b.bg};">
+        <!-- MY WORKSPACES — FULL-WIDTH ILLUSTRATED TEMPLATE CARDS (Recent Notes removed from Home) -->
+        <section style="margin-bottom:18px;">
+          <div class="section-row" style="margin-top:4px;">
+            <h2>My Workspaces</h2>
+            <button class="section-link" data-open="search">Explore all</button>
+          </div>
+          <div class="workspace-grid workspace-grid-4">
+            ${boards.map(b => `
+              <button class="ws-card" data-open="${b.id}">
+                <div class="ws-cover ws-cover-art" style="background:${b.bg};">
+                  <img class="ws-cover-img" src="${b.cover}" alt="${escHome(b.title)} template cover" loading="lazy" />
+                  <div class="ws-cover-scrim"></div>
+                  <div class="ws-cover-top">
                     <div class="ws-cover-icon" style="color:${b.color};">${Icons.get(b.ic, 17, 2.2)}</div>
-                    <span style="font-size:10px;font-weight:800;color:${b.color};background:rgba(255,255,255,0.78);align-self:flex-end;padding:2px 8px;border-radius:999px;">Open ›</span>
+                    <span class="ws-cover-pill" style="color:${b.color};">${escHome(b.badge)}</span>
                   </div>
-                  <span class="ws-tag">${b.tag}</span>
-                  <h3>${b.title}</h3>
-                  <p>${b.sub}</p>
-                </button>
-              `).join("")}
-            </div>
-          </div>
-
-          <div>
-            <div class="section-row" style="margin-top:4px;">
-              <h2>Recent Notes</h2>
-              <button class="section-link" id="btn-new-note-link">+ New Note</button>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:10px;">
-              ${state.notes.map(n => {
-                const doneCount = n.checklist.filter(i => i.done).length;
-                return `
-                  <button class="card" data-note-id="${n.id}" style="text-align:left;display:flex;align-items:center;gap:12px;padding:13px 15px;">
-                    <div style="width:40px;height:40px;border-radius:13px;background:var(--rose-100);color:var(--rose-600);display:grid;place-items:center;flex-shrink:0;">
-                      ${Icons.get("file", 18)}
-                    </div>
-                    <div style="flex:1;min-width:0;">
-                      <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">
-                        <strong style="font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${n.title}</strong>
-                        <span class="ws-tag" style="margin:0;">${n.tag}</span>
-                      </div>
-                      <p style="font-size:11.5px;color:var(--text-secondary);">${doneCount}/${n.checklist.length} done • ${n.updated}</p>
-                    </div>
-                    <span style="color:var(--text-muted);">${Icons.get("arrowRight", 15)}</span>
-                  </button>
-                `;
-              }).join("")}
-            </div>
+                  <span class="ws-open-pill" style="color:${b.color};">Open ›</span>
+                </div>
+                <span class="ws-tag">${b.tag}</span>
+                <h3>${b.title}</h3>
+                <p>${b.sub}</p>
+              </button>
+            `).join("")}
           </div>
         </section>
 
-        <!-- 2027 LIFE OS HUB & COMING UP (Additive Notion + Video 1 & 2 Shortcuts) -->
-        <section style="margin-top:18px;">
+        <!-- 2027 LIFE OS HUB -->
+        <section style="margin-top:14px;">
           <div class="section-row">
             <h2>2027 Life OS — Pusat Kendali Aktivitas</h2>
             <button class="section-link" id="btn-home-colors">🎨 Colors & Sounds</button>
@@ -443,25 +969,6 @@ window.Notesy.Screens.home = () => {
               </button>
             `).join("")}
           </div>
-
-          ${(state.deadlines || []).filter(d => !d.done).length ? `
-            <div class="card" style="margin-top:12px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <strong style="font-size:14px;">Coming Up — Deadlines 2027</strong>
-                <button class="section-link" data-open="checkin">Lihat semua</button>
-              </div>
-              <div style="display:flex;flex-direction:column;gap:7px;">
-                ${state.deadlines.filter(d => !d.done).slice(0, 3).map(d => `
-                  <button class="coming-row" data-open="checkin">
-                    <span class="prio-badge prio-${d.priority.toLowerCase()}">${d.priority}</span>
-                    <span style="flex:1;text-align:left;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${d.title}</span>
-                    <span class="ws-tag" style="margin:0;">${d.area}</span>
-                    <span style="font-size:11px;color:var(--text-muted);font-weight:600;">${d.deadline}</span>
-                  </button>
-                `).join("")}
-              </div>
-            </div>
-          ` : ""}
         </section>
       </div>
     `,
@@ -473,65 +980,122 @@ window.Notesy.Screens.home = () => {
       el.querySelector("#btn-home-ai")?.addEventListener("click", () => app.toggleAssistant(true));
       el.querySelector("#btn-home-colors")?.addEventListener("click", () => window.Notesy.Themes?.openColorsModal(app));
       el.querySelector("#hero-ring-jump")?.addEventListener("click", () => app.navigate("schedule"));
-      el.querySelector("#btn-new-note-link")?.addEventListener("click", () => app.navigate("editor", { noteId: "new" }));
 
-      // Quick Capture Task
-      el.querySelector("#hero-quick-form").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const inp = el.querySelector("#hero-quick-input");
-        const val = inp.value.trim();
-        if (!val) return;
-        const colors = ["#e11d62", "#6366f1", "#10b981", "#f59e0b", "#8b5cf6"];
-        Store.update(s => {
-          s.tasks.unshift({
-            id: "t" + Date.now(),
-            text: val,
-            category: "Quick",
-            duration: 1,
-            done: false,
-            plannedHour: null,
-            color: colors[s.tasks.length % colors.length]
-          });
-        });
-        inp.value = "";
-        app.toast("Added to To Plan — tap Plan my day!");
-        app.render(true);
+      // Real Notification Center
+      el.querySelector("#btn-home-notif")?.addEventListener("click", () => {
+        window.Notesy.Notifications?.openCenter(app);
       });
 
-      // Auto-Plan My Day
-      const runPlan = () => {
-        const count = Store.planMyDay();
-        if (count > 0) app.toast(`✨ Auto-planned ${count} task${count > 1 ? "s" : ""} into free gaps!`);
-        else app.toast("All pending tasks are already on your timeline!");
+      // Quick Capture Task -> Immediately auto-slots into timeline with visual highlight!
+      const handleHeroQuickAdd = () => {
+        const inp = el.querySelector("#hero-quick-input");
+        const val = inp?.value.trim();
+        if (!val) return false;
+        const result = Store.quickAddAndPlan(val, { autoSlot: true });
+        inp.value = "";
+        if (result?.task) {
+          lastHighlightedIds = new Set([result.task.id]);
+          setTimeout(() => { lastHighlightedIds.clear(); }, 4200);
+        }
+        window.Notesy.Themes?.playPop(620);
+        app.toast(
+          result?.timeLabel
+            ? `✨ "${val}" langsung dijadwalkan pukul ${result.timeLabel}!`
+            : `Ditambahkan "${val}" ke To Plan`
+        );
         app.render(true);
+        setTimeout(() => {
+          document.getElementById("home-timeline-card")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }, 120);
+        return true;
       };
-      el.querySelector("#btn-hero-plan")?.addEventListener("click", runPlan);
-      el.querySelector("#btn-timeline-plan")?.addEventListener("click", runPlan);
+
+      el.querySelector("#hero-quick-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!handleHeroQuickAdd()) {
+          openPlanMyDayModal(app);
+        }
+      });
+
+      // Plan My Day button: if user typed a task, add & slot it immediately; otherwise open interactive Smart Day Planner!
+      el.querySelector("#btn-hero-plan")?.addEventListener("click", () => {
+        if (!handleHeroQuickAdd()) {
+          openPlanMyDayModal(app);
+        }
+      });
+      el.querySelector("#btn-timeline-plan")?.addEventListener("click", () => openPlanMyDayModal(app));
+
+      // Top Deadlines actions
+      el.querySelector("#btn-top-add-dl")?.addEventListener("click", () => openQuickDeadlineModal(app));
+
+      el.querySelectorAll("[data-home-dl-done]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          Store.update(s => {
+            const dl = (s.deadlines || []).find(x => x.id === btn.dataset.homeDlDone);
+            if (dl) {
+              dl.done = true;
+              dl.progress = 100;
+            }
+          });
+          window.Notesy.Themes?.playPop(680);
+          window.Notesy.Themes?.addLightPoints(20);
+          app.toast("🎉 Deadline selesai! +20 light points");
+          app.render(true);
+        });
+      });
+
+      el.querySelectorAll("[data-home-dl-remind]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.homeDlRemind;
+          let turnedOn = false;
+          Store.update(s => {
+            const dl = (s.deadlines || []).find(x => x.id === id);
+            if (dl) {
+              dl.remind = dl.remind === false ? true : false;
+              turnedOn = dl.remind;
+            }
+          });
+          if (turnedOn && window.Notesy.Notifications?.getPermission() === "default") {
+            await window.Notesy.Notifications.requestPermission();
+          }
+          app.toast(turnedOn ? "🔔 Pengingat deadline diaktifkan" : "🔕 Pengingat deadline dimatikan");
+          app.render(true);
+        });
+      });
+
+      el.querySelectorAll("[data-home-dl-slot]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const dl = (Store.get().deadlines || []).find(x => x.id === btn.dataset.homeDlSlot);
+          if (!dl) return;
+          const res = Store.quickAddAndPlan(dl.title, { category: dl.area || "Deadline", autoSlot: true });
+          if (res?.task) {
+            lastHighlightedIds = new Set([res.task.id]);
+            setTimeout(() => { lastHighlightedIds.clear(); }, 4200);
+          }
+          window.Notesy.Themes?.playPop(600);
+          app.toast(
+            res?.timeLabel
+              ? `📌 "${dl.title}" dimasukkan ke jadwal pukul ${res.timeLabel}!`
+              : `📌 "${dl.title}" ditambahkan ke To Plan`
+          );
+          app.render(true);
+        });
+      });
 
       // Click single unplanned pill to slot it
       el.querySelectorAll("[data-plan-one]").forEach(btn => {
         btn.addEventListener("click", () => {
           const id = btn.dataset.planOne;
-          Store.update(s => {
-            const occupied = new Set(Store.getTimelineItems().map(i => Math.floor(i.startHour)));
-            const task = s.tasks.find(t => t.id === id);
-            if (!task) return;
-            for (let h = s.preferences.planStart || 8; h <= (s.preferences.planEnd || 21); h++) {
-              if (!occupied.has(h)) { task.plannedHour = h; break; }
-            }
-          });
-          app.toast("Scheduled into your next free gap!");
+          const res = Store.smartPlanDay({ style: "morning", rebalance: false, taskIds: [id], commit: true });
+          if (res.placedIds.length) {
+            lastHighlightedIds = new Set(res.placedIds);
+            setTimeout(() => { lastHighlightedIds.clear(); }, 4200);
+            app.toast(`✨ Dijadwalkan pukul ${res.assignments[0].timeLabel}!`);
+          } else {
+            app.toast("Semua jam aktif hari ini penuh");
+          }
           app.render(true);
         });
-      });
-
-      // Reset unplanned demo pills
-      el.querySelector("#btn-unplan-demo")?.addEventListener("click", () => {
-        Store.update(s => {
-          s.tasks.forEach((t, idx) => { if (idx < 3) { t.done = false; t.plannedHour = null; } });
-        });
-        app.toast("Moved 3 tasks back to To Plan");
-        app.render(true);
       });
 
       // Click timeline block (course or task) to toggle done
@@ -546,6 +1110,7 @@ window.Notesy.Screens.home = () => {
               if (t) t.done = !t.done;
             }
           });
+          window.Notesy.Themes?.playPop(580);
           app.render(true);
         });
       });
@@ -559,15 +1124,51 @@ window.Notesy.Screens.home = () => {
             if (wh) wh.days[6] = 1;
           }
         });
+        window.Notesy.Themes?.playPop(560);
         app.render(true);
       };
-      el.querySelector("#kpi-water-tap")?.addEventListener("click", () => { addWater(1); app.toast("💧 +1 glass logged!"); });
-      el.querySelector("#water-glass-tap")?.addEventListener("click", () => { addWater(1); app.toast("💧 +1 glass logged!"); });
+      el.querySelector("#kpi-water-tap")?.addEventListener("click", () => { addWater(1); app.toast("💧 +1 gelas air tercatat!"); });
+      el.querySelector("#water-glass-tap")?.addEventListener("click", () => { addWater(1); app.toast("💧 +1 gelas air tercatat!"); });
       el.querySelector("#btn-w-glass")?.addEventListener("click", () => addWater(1));
-      el.querySelector("#btn-w-bottle")?.addEventListener("click", () => { addWater(2); app.toast("💧 +0.5L bottle logged!"); });
+      el.querySelector("#btn-w-bottle")?.addEventListener("click", () => { addWater(2); app.toast("💧 +0.5L botol tercatat!"); });
       el.querySelector("#btn-w-undo")?.addEventListener("click", () => addWater(-1));
 
-      // Interactive Draggable Sleep Arc Dial (drag knob or tap anywhere on arc!)
+      // Food & Nutrition Interactions
+      el.querySelector("#btn-edit-meals")?.addEventListener("click", () => openMealEditorModal(app));
+
+      el.querySelectorAll("[data-meal-toggle]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          let markedDone = false;
+          let slotName = "";
+          Store.update(s => {
+            const m = (s.nutrition?.meals || []).find(x => x.id === btn.dataset.mealToggle);
+            if (m) {
+              m.done = !m.done;
+              markedDone = m.done;
+              slotName = m.slot;
+            }
+          });
+          if (markedDone) {
+            window.Notesy.Themes?.playPop(640);
+            window.Notesy.Themes?.addLightPoints(10);
+            app.toast(`🥗 ${slotName} selesai! +10 light points`);
+          }
+          app.render(true);
+        });
+      });
+
+      el.querySelectorAll("[data-nutri-toggle]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          Store.update(s => {
+            const nt = (s.nutrition?.targets || []).find(x => x.id === btn.dataset.nutriToggle);
+            if (nt) nt.met = !nt.met;
+          });
+          window.Notesy.Themes?.playPop(600);
+          app.render(true);
+        });
+      });
+
+      // Interactive Draggable Sleep Arc Dial
       const arcSvg = el.querySelector("#sleep-arc-svg");
       if (arcSvg) {
         let dragging = false;
@@ -632,6 +1233,7 @@ window.Notesy.Screens.home = () => {
         arcSvg.addEventListener("pointerup", endDrag);
         arcSvg.addEventListener("pointercancel", endDrag);
       }
+
       el.querySelectorAll("[data-sleep-chk]").forEach(btn => {
         btn.addEventListener("click", () => {
           Store.update(s => {
@@ -642,32 +1244,8 @@ window.Notesy.Screens.home = () => {
         });
       });
 
-      // Notifications modal
-      el.querySelector("#btn-home-notif")?.addEventListener("click", () => {
-        app.openModal(`
-          <h3 style="font-size:18px;font-weight:800;margin-bottom:12px;">Notifications</h3>
-          <div style="display:flex;flex-direction:column;gap:10px;">
-            <div class="card" style="padding:12px;box-shadow:none;">
-              <strong style="font-size:13px;color:var(--rose-500);">Class Reminder • 11:00 AM</strong>
-              <p style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Logika starts in Room A-102 soon.</p>
-            </div>
-            <div class="card" style="padding:12px;box-shadow:none;">
-              <strong style="font-size:13px;color:var(--emerald-600);">Midterm Countdown — ${state.study.examDaysLeft} Days</strong>
-              <p style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Review 3 Kalkulus flashcards in Student Hub today.</p>
-            </div>
-            <div class="card" style="padding:12px;box-shadow:none;">
-              <strong style="font-size:13px;">Daily Check-in • 2027 Life OS</strong>
-              <p style="font-size:12px;color:var(--text-secondary);margin-top:2px;">${(state.deadlines || []).filter(d => !d.done).length} deadline aktif menunggu di Task Tracker 2027.</p>
-            </div>
-          </div>
-        `);
-      });
-
       el.querySelectorAll("[data-open]").forEach(card => {
         card.addEventListener("click", () => app.navigate(card.dataset.open));
-      });
-      el.querySelectorAll("[data-note-id]").forEach(card => {
-        card.addEventListener("click", () => app.navigate("editor", { noteId: card.dataset.noteId }));
       });
     }
   };
@@ -718,7 +1296,7 @@ window.Notesy.Screens.search = (params = {}) => {
 
         <div class="field-input-wrap" style="margin-bottom:14px;background:var(--bg-card);">
           <span style="color:var(--rose-500);display:grid;place-items:center;">${Icons.get("search", 17)}</span>
-          <input id="search-input" type="text" value="${params.query || ""}" placeholder="Try 'Student', 'Kalkulus', 'Water', 'Budget'..." />
+          <input id="search-input" type="text" value="${escHome(params.query || "")}" placeholder="Try 'Student', 'Kalkulus', 'Water', 'Budget'..." />
           ${query ? `<button id="btn-clear-q" style="font-size:11px;font-weight:700;color:var(--rose-500);">Clear</button>` : ""}
         </div>
 
@@ -750,8 +1328,8 @@ window.Notesy.Screens.search = (params = {}) => {
           <div style="display:flex;flex-direction:column;gap:8px;">
             ${matchedNotes.map(n => `
               <button class="card" data-note="${n.id}" style="padding:13px 15px;text-align:left;">
-                <strong style="font-size:14px;display:block;margin-bottom:2px;">${n.title}</strong>
-                <span style="font-size:12px;color:var(--text-secondary);">${n.body.slice(0, 82)}...</span>
+                <strong style="font-size:14px;display:block;margin-bottom:2px;">${escHome(n.title)}</strong>
+                <span style="font-size:12px;color:var(--text-secondary);">${escHome(n.body.slice(0, 82))}...</span>
               </button>
             `).join("")}
           </div>
@@ -760,7 +1338,7 @@ window.Notesy.Screens.search = (params = {}) => {
         ${matchedTasks.length ? `
           <div class="section-row"><h2>Matching Tasks</h2></div>
           <div class="card">
-            ${matchedTasks.map(t => `<div style="font-size:13px;font-weight:600;padding:5px 0;">• ${t.text}</div>`).join("")}
+            ${matchedTasks.map(t => `<div style="font-size:13px;font-weight:600;padding:5px 0;">• ${escHome(t.text)}</div>`).join("")}
           </div>
         ` : ""}
       </div>

@@ -305,6 +305,10 @@
         </button>
       </div>
       <div style="display:flex;align-items:center;gap:7px;">
+        <button type="button" class="icon-btn" id="mob-notif-btn" style="width:36px;height:36px;border-radius:11px;position:relative;" aria-label="Notifikasi">
+          ${Icons.get("bell", 16)}
+          <span class="notif-count-badge" data-notif-badge style="display:none;">0</span>
+        </button>
         <button type="button" class="icon-btn" id="mob-theme-btn" style="width:36px;height:36px;border-radius:11px;" aria-label="Toggle Theme">
           ${Icons.get(isDark ? "sun" : "moon", 16)}
         </button>
@@ -315,6 +319,7 @@
     `;
     mobileTopbar.querySelector("#mob-open-menu")?.addEventListener("click", () => setDrawer(true));
     mobileTopbar.querySelector("#mob-brand-home")?.addEventListener("click", () => navigate("home"));
+    mobileTopbar.querySelector("#mob-notif-btn")?.addEventListener("click", () => window.Notesy.Notifications?.openCenter(api));
     mobileTopbar.querySelector("#mob-theme-btn")?.addEventListener("click", () => { toggleTheme(); render(true); });
     mobileTopbar.querySelector("#mob-ai-btn")?.addEventListener("click", () => toggleAssistant(true));
   }
@@ -574,7 +579,16 @@
             clearInterval(pomInterval);
             pomInterval = null;
             window.Notesy.Motion?.burst(window.innerWidth / 2, window.innerHeight * 0.3, "gold", 34);
-            toast("🎉 Focus sprint complete!");
+            if (window.Notesy.Notifications) {
+              window.Notesy.Notifications.fire({
+                title: "🎉 Focus Sprint Selesai!",
+                body: `Keren! Kamu baru menyelesaikan ${Store.get().pomodoro.durationMin} menit fokus. Istirahat sebentar ya.`,
+                route: "schedule",
+                tag: "notesy-pomodoro"
+              });
+            } else {
+              toast("🎉 Focus sprint complete!");
+            }
             render(true);
           }
         }, 1000);
@@ -615,6 +629,7 @@
       if (!preserveScroll) window.Notesy.Motion.animateEntrance(viewport);
       else window.Notesy.Motion.attachTilt(viewport);
     }
+    window.Notesy.Notifications?.updateBellBadges();
   }
 
   function navigate(route, params = {}, preserveScroll = false) {
@@ -656,6 +671,7 @@
   applyTheme();
   applyMobilePreview();
   render();
+  window.Notesy.Notifications?.init(api);
 
   // Initialize Supabase Cloud Sync & Live Realtime updates
   if (window.Notesy.Cloud) {

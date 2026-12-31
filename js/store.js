@@ -34,6 +34,31 @@ window.Notesy.Store = (() => {
         goal: 8,
         mlPerGlass: 250
       },
+      nutrition: {
+        meals: [
+          { id: "m1", slot: "Sarapan", time: "07:30", title: "Oatmeal, telur rebus & buah", kcal: 380, protein: 18, done: false },
+          { id: "m2", slot: "Makan Siang", time: "12:30", title: "Nasi merah, ayam/tahu & sayur hijau", kcal: 540, protein: 32, done: false },
+          { id: "m3", slot: "Snack Sehat", time: "16:00", title: "Yogurt / kacang almond & pisang", kcal: 190, protein: 8, done: false },
+          { id: "m4", slot: "Makan Malam", time: "19:00", title: "Sup sayur hangat, ikan/tempe & buah", kcal: 440, protein: 26, done: false }
+        ],
+        targets: [
+          { id: "nu1", label: "Protein", goal: "60g+", tip: "Telur, dada ayam, ikan, tahu/tempe", met: false },
+          { id: "nu2", label: "Serat & Sayur", goal: "3 porsi", tip: "Bayam, brokoli, wortel, salad segar", met: false },
+          { id: "nu3", label: "Buah & Vitamin", goal: "2 porsi", tip: "Pisang, apel, jeruk, atau beri", met: false },
+          { id: "nu4", label: "Karbo Kompleks", goal: "Seimbang", tip: "Oat, nasi merah, kentang, roti gandum", met: false },
+          { id: "nu5", label: "Lemak Sehat", goal: "Cukup", tip: "Alpukat, kacang-kacangan, minyak zaitun", met: false }
+        ]
+      },
+      notifications: {
+        enabled: true,
+        deadlines: true,
+        schedule: true,
+        mealsWater: true,
+        sound: true,
+        customReminders: [],
+        log: [],
+        notifiedKeys: {}
+      },
       sleep: {
         hours: 7.5,
         bedTime: "23:00",
@@ -520,6 +545,13 @@ window.Notesy.Store = (() => {
     out.user = Object.assign({}, defaults.user, saved.user || {});
     out.preferences = Object.assign({}, defaults.preferences, saved.preferences || {});
     out.water = Object.assign({}, defaults.water, saved.water || {});
+    out.nutrition = Object.assign({}, defaults.nutrition, saved.nutrition || {});
+    if (!Array.isArray(out.nutrition.meals) || !out.nutrition.meals.length) out.nutrition.meals = defaults.nutrition.meals;
+    if (!Array.isArray(out.nutrition.targets) || !out.nutrition.targets.length) out.nutrition.targets = defaults.nutrition.targets;
+    out.notifications = Object.assign({}, defaults.notifications, saved.notifications || {});
+    if (!Array.isArray(out.notifications.customReminders)) out.notifications.customReminders = [];
+    if (!Array.isArray(out.notifications.log)) out.notifications.log = [];
+    if (!out.notifications.notifiedKeys || typeof out.notifications.notifiedKeys !== "object") out.notifications.notifiedKeys = {};
     out.sleep = Object.assign({}, defaults.sleep, saved.sleep || {});
     out.workout = Object.assign({}, defaults.workout, saved.workout || {});
     out.pomodoro = Object.assign({}, defaults.pomodoro, saved.pomodoro || {});
@@ -661,42 +693,137 @@ window.Notesy.Store = (() => {
     };
   }
 
-  /* Auto-Scheduler ("Plan my day" — Contoh 6 Signature!) */
-  function planMyDay() {
-    const day = state.selectedScheduleDay;
-    const start = state.preferences.planStart || 8;
-    const end = state.preferences.planEnd || 21;
+  /* Auto-Scheduler ("Plan my day" — Smart Energy-Aware Day Planner) */
+  function buildSlotOrder(start, end, style) {
+    const all = [];
+    for (let h = start; h <= end - 1; h++) all.push(h);
+    // Keep 12:00 lunch break last as fallback unless needed
+    const nonLunch = all.filter(h => h !== 12);
+    const hasLunch = all.includes(12);
+    if (style === "morning") {
+      return hasLunch ? [...nonLunch, 12] : nonLunch;
+    }
+    if (style === "light") {
+      // Generous spacing: every 2 hours starting mid-morning
+      const spaced = [];
+      for (let i = 0; i < nonLunch.length; i += 2) spaced.push(nonLunch[i]);
+      for (let i = 1; i < nonLunch.length; i += 2) spaced.push(nonLunch[i]);
+      return hasLunch ? [...spaced, 12] : spaced;
+    }
+    // "balanced": interleave morning, afternoon, evening slots so day feels sustainable
+    const morning = nonLunch.filter(h => h < 12);
+    const afternoon = nonLunch.filter(h => h >= 13 && h < 17);
+    const evening = nonLunch.filter(h => h >= 17);
+    const interleaved = [];
+    const maxLen = Math.max(morning.length, afternoon.length, evening.length);
+    for (let i = 0; i < maxLen; i++) {
+      if (morning[i] !== undefined) interleaved.push(morning[i]);
+      if (afternoon[i] !== undefined) interleaved.push(afternoon[i]);
+      if (evening[i] !== undefined) interleaved.push(evening[i]);
+    }
+    return hasLunch ? [...interleaved, 12] : interleaved;
+  }
 
-    // Collect occupied integer hours from today's courses + already planned tasks
+  function smartPlanDay(opts = {}) {
+    const day = state.selectedScheduleDay;
+    const start = Math.max(6, Math.min(20, Number(opts.startHour ?? state.preferences.planStart ?? 8)));
+    const end = Math.max(start + 2, Math.min(23, Number(opts.endHour ?? state.preferences.planEnd ?? 21)));
+    const style = opts.style || "balanced";
+    const rebalance = Boolean(opts.rebalance);
+    const commit = opts.commit !== false;
+    const selectedTaskIds = Array.isArray(opts.taskIds) ? new Set(opts.taskIds) : null;
+
     const occupied = new Set();
     state.courses.filter(c => c.day === day).forEach(c => {
       const sh = Math.floor(c.startHour || 9);
       const dur = Math.ceil(c.duration || 1);
       for (let h = sh; h < sh + dur; h++) occupied.add(h);
     });
-    state.tasks.filter(t => t.plannedHour !== null && t.plannedHour !== undefined).forEach(t => {
-      occupied.add(Math.floor(t.plannedHour));
-    });
 
-    const unplanned = state.tasks.filter(t => !t.done && (t.plannedHour === null || t.plannedHour === undefined));
-    let placed = 0;
-    for (const task of unplanned) {
-      // Pick first free slot within user's planning hours (skip lunch 12 if possible)
-      let chosen = null;
-      for (let h = start; h <= end - 1; h++) {
-        if (!occupied.has(h)) {
-          chosen = h;
-          break;
-        }
-      }
-      if (chosen !== null) {
-        task.plannedHour = chosen;
+    const pendingTasks = state.tasks.filter(t => !t.done);
+    let targets;
+    if (rebalance) {
+      targets = selectedTaskIds
+        ? pendingTasks.filter(t => selectedTaskIds.has(t.id))
+        : pendingTasks.slice();
+      if (style === "light" && !selectedTaskIds) targets = targets.slice(0, 3);
+    } else {
+      state.tasks.filter(t => t.plannedHour !== null && t.plannedHour !== undefined).forEach(t => {
+        occupied.add(Math.floor(t.plannedHour));
+      });
+      targets = pendingTasks.filter(t => {
+        const isUnplanned = t.plannedHour === null || t.plannedHour === undefined;
+        if (!isUnplanned) return false;
+        return selectedTaskIds ? selectedTaskIds.has(t.id) : true;
+      });
+    }
+
+    // Keep already-done tasks' slots occupied when rebalancing
+    if (rebalance) {
+      state.tasks.filter(t => t.done && t.plannedHour !== null && t.plannedHour !== undefined).forEach(t => {
+        occupied.add(Math.floor(t.plannedHour));
+      });
+    }
+
+    const slotOrder = buildSlotOrder(start, end, style);
+    const assignments = [];
+    const placedIds = [];
+
+    for (const task of targets) {
+      const chosen = slotOrder.find(h => !occupied.has(h));
+      if (chosen !== undefined) {
         occupied.add(chosen);
-        placed++;
+        assignments.push({ id: task.id, text: task.text, category: task.category, hour: chosen, timeLabel: formatHour(chosen) });
+        placedIds.push(task.id);
       }
     }
+
+    if (commit) {
+      state.preferences.planStart = start;
+      state.preferences.planEnd = end;
+      if (rebalance) {
+        pendingTasks.forEach(t => {
+          const hit = assignments.find(a => a.id === t.id);
+          t.plannedHour = hit ? hit.hour : null;
+        });
+      } else {
+        assignments.forEach(a => {
+          const task = state.tasks.find(t => t.id === a.id);
+          if (task) task.plannedHour = a.hour;
+        });
+      }
+      save();
+    }
+
+    return { count: assignments.length, assignments, placedIds, startHour: start, endHour: end, style };
+  }
+
+  function planMyDay() {
+    const res = smartPlanDay({ style: "morning", rebalance: false, commit: true });
+    return res.count;
+  }
+
+  function quickAddAndPlan(text, opts = {}) {
+    const clean = String(text || "").trim();
+    if (!clean) return null;
+    const colors = ["#BF2B54", "#687396", "#7D2337", "#B57863", "#9B4863", "#DA6C81"];
+    const task = {
+      id: "t" + Date.now() + Math.floor(Math.random() * 100),
+      text: clean,
+      category: opts.category || "Quick",
+      duration: opts.duration || 1,
+      done: false,
+      plannedHour: null,
+      color: opts.color || colors[state.tasks.length % colors.length]
+    };
+    state.tasks.unshift(task);
+    if (opts.autoSlot !== false) {
+      const res = smartPlanDay({ style: "morning", rebalance: false, taskIds: [task.id], commit: true });
+      const slot = res.assignments[0];
+      return { task, hour: slot ? slot.hour : null, timeLabel: slot ? slot.timeLabel : null };
+    }
     save();
-    return placed;
+    return { task, hour: null, timeLabel: null };
   }
 
   function getTimelineItems(dayOverride) {
@@ -725,7 +852,7 @@ window.Notesy.Store = (() => {
         startHour: t.plannedHour,
         duration: t.duration || 1,
         timeLabel: formatHour(t.plannedHour),
-        color: t.color || "#e11d62",
+        color: t.color || "#BF2B54",
         done: t.done
       });
     });
@@ -737,6 +864,6 @@ window.Notesy.Store = (() => {
     get, update, reset, createFreshWorkspace, replaceFromCloud, onExternalSync,
     formatIDR, formatShortIDR, formatHour,
     getHabitStats, getFinanceSummary,
-    planMyDay, getTimelineItems
+    planMyDay, smartPlanDay, quickAddAndPlan, getTimelineItems
   };
 })();
