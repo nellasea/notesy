@@ -531,13 +531,18 @@ window.Notesy.Screens.study = (params = {}) => {
         </div>
 
         <!-- TARGET NILAI UJIAN (Indonesian Campus Grade Calculator!) -->
-        <div class="section-row" style="margin-top:4px;">
-          <h2>Target Nilai UAS</h2>
-          <span class="section-link">Geser slider untuk cek nilai minimal UAS</span>
+        <div class="section-row" style="margin-top:4px;gap:8px;flex-wrap:wrap;">
+          <div>
+            <h2>Target Nilai UAS</h2>
+            <span style="font-size:11.5px;color:var(--text-secondary);">Tambah mata kuliah bebas & geser slider untuk cek nilai minimal UAS</span>
+          </div>
+          <button type="button" class="pill-btn brand" id="btn-add-grade-target" style="padding:7px 12px;font-size:11.5px;">
+            ${Icons.get("plus", 13, 2.5)} Tambah Matkul
+          </button>
         </div>
 
         <div class="wellness-row">
-          ${study.grades.map((gr, idx) => {
+          ${study.grades.length ? study.grades.map((gr, idx) => {
             const toLetter = (score) => score >= 85 ? "A" : score >= 78 ? "AB" : score >= 70 ? "B" : score >= 63 ? "BC" : score >= 55 ? "C" : score >= 45 ? "D" : "E";
             const w = gr.examWeight / 100;
             const rawNeeded = Math.round((gr.target - gr.workSoFar * (1 - w)) / w);
@@ -549,7 +554,7 @@ window.Notesy.Screens.study = (params = {}) => {
             const circ = 2 * Math.PI * r;
             const offset = circ - (displayPct / 100) * circ;
             const diff = displayPct - gr.workSoFar;
-            const accentVars = ["var(--kpi-habit-accent)", "var(--kpi-water-accent)", "var(--kpi-finance-accent)"];
+            const accentVars = ["var(--kpi-habit-accent)", "var(--kpi-water-accent)", "var(--kpi-finance-accent)", "var(--kpi-study-accent)"];
             const accent = accentVars[idx % accentVars.length];
             const statusText = rawNeeded > 100
               ? `Meski UAS 100%, nilai akhir maks ${maxFinal}% (Grade ${maxLetter})`
@@ -570,29 +575,40 @@ window.Notesy.Screens.study = (params = {}) => {
                     <text x="42" y="54" text-anchor="middle" font-family="Poppins, sans-serif" font-size="8.5" font-weight="600" fill="var(--text-muted)">UAS</text>
                   </svg>
                   <div style="flex:1;min-width:0;">
-                    <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-                      <strong style="font-size:15.5px;color:${accent};">${gr.subject}</strong>
-                      <span class="ws-tag" style="margin:0;">Target ${targetLetter}</span>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;">
+                        <strong style="font-size:15.5px;color:${accent};">${gr.subject}</strong>
+                        <span class="ws-tag" style="margin:0;">Target ${targetLetter}</span>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:5px;">
+                        <button type="button" class="mini-act-btn" data-gedit="${gr.id}">Edit</button>
+                        <button type="button" class="mini-act-btn danger" data-gdel="${gr.id}">Hapus</button>
+                      </div>
                     </div>
                     <span style="font-size:12px;color:var(--text-secondary);line-height:1.45;display:block;margin-top:3px;">${statusText}</span>
                   </div>
                 </div>
 
                 <div class="grade-slider-row">
-                  <div><span>Nilai Tugas & UTS</span><span style="font-variant-numeric:tabular-nums;">${gr.workSoFar}%</span></div>
-                  <input type="range" min="40" max="100" value="${gr.workSoFar}" data-gid="${gr.id}" data-gfield="workSoFar" />
+                  <div><span>Nilai Tugas & UTS</span><span data-gval="${gr.id}-workSoFar" style="font-variant-numeric:tabular-nums;">${gr.workSoFar}%</span></div>
+                  <input type="range" min="0" max="100" value="${gr.workSoFar}" data-gid="${gr.id}" data-gfield="workSoFar" />
                 </div>
                 <div class="grade-slider-row">
-                  <div><span>Bobot UAS</span><span style="font-variant-numeric:tabular-nums;">${gr.examWeight}%</span></div>
-                  <input type="range" min="15" max="70" value="${gr.examWeight}" data-gid="${gr.id}" data-gfield="examWeight" />
+                  <div><span>Bobot UAS</span><span data-gval="${gr.id}-examWeight" style="font-variant-numeric:tabular-nums;">${gr.examWeight}%</span></div>
+                  <input type="range" min="10" max="70" value="${gr.examWeight}" data-gid="${gr.id}" data-gfield="examWeight" />
                 </div>
                 <div class="grade-slider-row">
-                  <div><span>Target Nilai Akhir</span><span style="font-variant-numeric:tabular-nums;">${gr.target}% (${targetLetter})</span></div>
+                  <div><span>Target Nilai Akhir</span><span data-gval="${gr.id}-target" style="font-variant-numeric:tabular-nums;">${gr.target}% (${targetLetter})</span></div>
                   <input type="range" min="50" max="100" value="${gr.target}" data-gid="${gr.id}" data-gfield="target" />
                 </div>
               </div>
             `;
-          }).join("")}
+          }).join("") : `
+            <div class="card" style="grid-column:1/-1;text-align:center;padding:24px;">
+              <p style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">Belum ada target mata kuliah. Tambahkan mata kuliah semester ini!</p>
+              <button type="button" class="pill-btn brand" id="btn-add-grade-empty">${Icons.get("plus", 13)} Tambah Mata Kuliah Pertama</button>
+            </div>
+          `}
         </div>
       </div>
     `,
@@ -849,7 +865,91 @@ window.Notesy.Screens.study = (params = {}) => {
       el.querySelector("#fc-knew")?.addEventListener("click", () => advance(true));
       el.querySelector("#fc-notyet")?.addEventListener("click", () => advance(false));
 
+      const openGradeModal = (existing = null) => {
+        app.openModal(`
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div>
+              <h3 style="font-size:17px;font-weight:800;">${existing ? "Edit Target Mata Kuliah" : "Tambah Target Nilai UAS"}</h3>
+              <span style="font-size:11.5px;color:var(--text-secondary);">Hitung nilai minimal UAS sesuai bobot kampusmu</span>
+            </div>
+            <button type="button" class="icon-btn" id="gr-m-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+          </div>
+          <form id="gr-m-form">
+            <div class="field-group">
+              <label class="field-label">Nama Mata Kuliah</label>
+              <div class="field-input-wrap"><input id="gr-m-sub" value="${existing ? existing.subject.replace(/"/g, "&quot;") : ""}" placeholder="Contoh: Kalkulus, Basis Data, Akuntansi..." required /></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+              <div class="field-group">
+                <label class="field-label">Tugas & UTS (%)</label>
+                <div class="field-input-wrap"><input id="gr-m-work" type="number" min="0" max="100" value="${existing ? existing.workSoFar : 80}" required /></div>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Bobot UAS (%)</label>
+                <div class="field-input-wrap"><input id="gr-m-weight" type="number" min="10" max="70" value="${existing ? existing.examWeight : 40}" required /></div>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Target Akhir (%)</label>
+                <div class="field-input-wrap"><input id="gr-m-target" type="number" min="50" max="100" value="${existing ? existing.target : 85}" required /></div>
+              </div>
+            </div>
+            <button type="submit" class="btn-primary">${existing ? "Simpan Perubahan" : "Tambah Target Matkul"}</button>
+          </form>
+        `, (mEl) => {
+          mEl.querySelector("#gr-m-close")?.addEventListener("click", () => app.closeModal());
+          mEl.querySelector("#gr-m-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const subject = mEl.querySelector("#gr-m-sub").value.trim();
+            const workSoFar = Math.max(0, Math.min(100, Number(mEl.querySelector("#gr-m-work").value || 80)));
+            const examWeight = Math.max(10, Math.min(70, Number(mEl.querySelector("#gr-m-weight").value || 40)));
+            const target = Math.max(50, Math.min(100, Number(mEl.querySelector("#gr-m-target").value || 85)));
+            if (!subject) return;
+            const palette = ["#e11d62", "#6366f1", "#10b981", "#f59e0b", "#8b5cf6"];
+            Store.update(s => {
+              if (existing) {
+                const g = s.study.grades.find(x => x.id === existing.id);
+                if (g) { g.subject = subject; g.workSoFar = workSoFar; g.examWeight = examWeight; g.target = target; }
+              } else {
+                s.study.grades.push({
+                  id: "gr" + Date.now(),
+                  subject,
+                  color: palette[s.study.grades.length % palette.length],
+                  workSoFar,
+                  examWeight,
+                  target
+                });
+              }
+            });
+            app.closeModal();
+            app.toast(existing ? `✅ Target "${subject}" diperbarui!` : `🎯 Target "${subject}" ditambahkan!`);
+            app.render(true);
+          });
+        });
+      };
+
+      el.querySelector("#btn-add-grade-target")?.addEventListener("click", () => openGradeModal(null));
+      el.querySelector("#btn-add-grade-empty")?.addEventListener("click", () => openGradeModal(null));
+      el.querySelectorAll("[data-gedit]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const gr = Store.get().study.grades.find(x => x.id === btn.dataset.gedit);
+          if (gr) openGradeModal(gr);
+        });
+      });
+      el.querySelectorAll("[data-gdel]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          Store.update(s => {
+            s.study.grades = s.study.grades.filter(x => x.id !== btn.dataset.gdel);
+          });
+          app.toast("Target mata kuliah dihapus");
+          app.render(true);
+        });
+      });
+
       el.querySelectorAll("[data-gid]").forEach(sl => {
+        sl.addEventListener("input", () => {
+          const valEl = el.querySelector(`[data-gval="${sl.dataset.gid}-${sl.dataset.gfield}"]`);
+          if (valEl) valEl.textContent = `${sl.value}%`;
+        });
         sl.addEventListener("change", () => {
           const id = sl.dataset.gid;
           const field = sl.dataset.gfield;
