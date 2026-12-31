@@ -92,6 +92,10 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                     <span class="check-box ${item.done ? "checked" : ""}">${Icons.get("check", 12, 2.8)}</span>
                     <span class="ci-time">${esc(item.time)}</span>
                     <span class="ci-text">${esc(item.text)}</span>
+                    <span style="display:inline-flex;gap:4px;flex-shrink:0;">
+                      <button type="button" class="mini-act-btn" data-ci-edit="${item.id}">Edit</button>
+                      <button type="button" class="mini-act-btn danger" data-ci-del="${item.id}">×</button>
+                    </span>
                   </div>
                 `).join("")}
               </div>
@@ -124,12 +128,20 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                   </div>
                 </div>
 
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">Top Priorities</span>
+                  <button type="button" class="mini-act-btn" id="ci-add-tp">+ Priority</button>
+                </div>
                 <div style="display:flex;flex-direction:column;gap:7px;">
                   ${(ci.topPriorities || []).map(tp => `
                     <div class="ci-row ${tp.done ? "is-done" : ""}" data-tp-toggle="${tp.id}">
                       <span class="check-box ${tp.done ? "checked" : ""}">${Icons.get("check", 12, 2.8)}</span>
                       <span class="ws-tag" style="margin:0;">${esc(tp.level)}</span>
                       <span class="ci-text">${esc(tp.text)}</span>
+                      <span style="display:inline-flex;gap:4px;flex-shrink:0;">
+                        <button type="button" class="mini-act-btn" data-tp-edit="${tp.id}">Edit</button>
+                        <button type="button" class="mini-act-btn danger" data-tp-del="${tp.id}">×</button>
+                      </span>
                     </div>
                   `).join("")}
                 </div>
@@ -153,13 +165,17 @@ window.Notesy.Screens = window.Notesy.Screens || {};
               <div class="card">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                   <strong style="font-size:14.5px;">Close Your Day</strong>
-                  <span class="ws-tag" style="margin:0;">${closedDone}/${(ci.closingChecklist || []).length} siap</span>
+                  <span style="display:inline-flex;align-items:center;gap:6px;">
+                    <span class="ws-tag" style="margin:0;">${closedDone}/${(ci.closingChecklist || []).length} siap</span>
+                    <button type="button" class="mini-act-btn" id="ci-add-close-chk">+ Item</button>
+                  </span>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
                   ${(ci.closingChecklist || []).map(c => `
                     <div class="ci-row ${c.done ? "is-done" : ""}" data-close-chk="${c.id}">
                       <span class="check-box ${c.done ? "checked" : ""}">${Icons.get("check", 12, 2.8)}</span>
                       <span class="ci-text">${esc(c.text)}</span>
+                      <button type="button" class="mini-act-btn danger" data-close-del="${c.id}">×</button>
                     </div>
                   `).join("")}
                 </div>
@@ -206,7 +222,10 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                   </div>
                   <div style="text-align:right;flex-shrink:0;">
                     <span class="time-badge">${esc(dl.deadline)}</span>
-                    <button type="button" data-dl-del="${dl.id}" style="display:block;margin-left:auto;margin-top:6px;font-size:11px;color:var(--text-muted);">Hapus</button>
+                    <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:6px;">
+                      <button type="button" class="mini-act-btn" data-dl-edit="${dl.id}">Edit</button>
+                      <button type="button" class="mini-act-btn danger" data-dl-del="${dl.id}">Hapus</button>
+                    </div>
                   </div>
                 </div>
               `).join("") : `<p style="font-size:12.5px;color:var(--text-secondary);text-align:center;padding:14px;">Belum ada deadline di area "${esc(dlAreaFilter)}".</p>`}
@@ -222,6 +241,156 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             Store.update(s => { s.checkin.mode = btn.dataset.ciMode; });
             app.toast(`Mode aktif: ${modeMeta[btn.dataset.ciMode].title}`);
             app.render(true);
+          });
+        });
+
+        el.querySelectorAll("[data-ci-edit]").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const list = Store.get().checkin.plans[Store.get().checkin.mode] || [];
+            const it = list.find(x => x.id === btn.dataset.ciEdit);
+            if (!it) return;
+            app.openModal(`
+              <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Edit Aktivitas</h3>
+              <form id="cie-form">
+                <div class="field-group"><label class="field-label">Waktu</label><div class="field-input-wrap"><input id="cie-time" value="${esc(it.time)}" required /></div></div>
+                <div class="field-group"><label class="field-label">Aktivitas</label><div class="field-input-wrap"><input id="cie-text" value="${esc(it.text)}" required /></div></div>
+                <button type="submit" class="btn-primary">Simpan</button>
+              </form>
+            `, (mEl) => {
+              mEl.querySelector("#cie-form").addEventListener("submit", ev => {
+                ev.preventDefault();
+                Store.update(s => {
+                  const t = (s.checkin.plans[s.checkin.mode] || []).find(x => x.id === it.id);
+                  if (t) { t.time = mEl.querySelector("#cie-time").value.trim() || t.time; t.text = mEl.querySelector("#cie-text").value.trim() || t.text; }
+                });
+                app.closeModal();
+                app.toast("Aktivitas diperbarui!");
+                app.render(true);
+              });
+            });
+          });
+        });
+        el.querySelectorAll("[data-ci-del]").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            Store.update(s => {
+              const m = s.checkin.mode;
+              s.checkin.plans[m] = (s.checkin.plans[m] || []).filter(x => x.id !== btn.dataset.ciDel);
+            });
+            app.toast("Aktivitas dihapus");
+            app.render(true);
+          });
+        });
+        el.querySelector("#ci-add-tp")?.addEventListener("click", () => {
+          app.openModal(`
+            <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Tambah Priority</h3>
+            <form id="tp-add-form">
+              <div class="field-group"><label class="field-label">Label (MIT / P2 / P3)</label><div class="field-input-wrap"><input id="tpa-lvl" value="P2" required /></div></div>
+              <div class="field-group"><label class="field-label">Priority</label><div class="field-input-wrap"><input id="tpa-txt" placeholder="e.g. Finish summary notes" required /></div></div>
+              <button type="submit" class="btn-primary">Simpan</button>
+            </form>
+          `, (mEl) => {
+            mEl.querySelector("#tp-add-form").addEventListener("submit", ev => {
+              ev.preventDefault();
+              Store.update(s => { s.checkin.topPriorities.push({ id: "tp" + Date.now(), level: mEl.querySelector("#tpa-lvl").value.trim() || "P2", text: mEl.querySelector("#tpa-txt").value.trim(), done: false }); });
+              app.closeModal();
+              app.toast("Priority ditambahkan!");
+              app.render(true);
+            });
+          });
+        });
+        el.querySelectorAll("[data-tp-edit]").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const tp = Store.get().checkin.topPriorities.find(x => x.id === btn.dataset.tpEdit);
+            if (!tp) return;
+            app.openModal(`
+              <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Edit Priority</h3>
+              <form id="tpe-form">
+                <div class="field-group"><label class="field-label">Label</label><div class="field-input-wrap"><input id="tpe-lvl" value="${esc(tp.level)}" required /></div></div>
+                <div class="field-group"><label class="field-label">Priority</label><div class="field-input-wrap"><input id="tpe-txt" value="${esc(tp.text)}" required /></div></div>
+                <button type="submit" class="btn-primary">Simpan</button>
+              </form>
+            `, (mEl) => {
+              mEl.querySelector("#tpe-form").addEventListener("submit", ev => {
+                ev.preventDefault();
+                Store.update(s => {
+                  const t = s.checkin.topPriorities.find(x => x.id === tp.id);
+                  if (t) { t.level = mEl.querySelector("#tpe-lvl").value.trim() || t.level; t.text = mEl.querySelector("#tpe-txt").value.trim() || t.text; }
+                });
+                app.closeModal();
+                app.toast("Priority diperbarui!");
+                app.render(true);
+              });
+            });
+          });
+        });
+        el.querySelectorAll("[data-tp-del]").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            Store.update(s => { s.checkin.topPriorities = s.checkin.topPriorities.filter(x => x.id !== btn.dataset.tpDel); });
+            app.toast("Priority dihapus");
+            app.render(true);
+          });
+        });
+        el.querySelector("#ci-add-close-chk")?.addEventListener("click", () => {
+          app.openModal(`
+            <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Tambah Checklist Penutup</h3>
+            <form id="cc-add-form">
+              <div class="field-group"><div class="field-input-wrap"><input id="cca-txt" placeholder="e.g. Rapikan meja belajar" required /></div></div>
+              <button type="submit" class="btn-primary">Simpan</button>
+            </form>
+          `, (mEl) => {
+            mEl.querySelector("#cc-add-form").addEventListener("submit", ev => {
+              ev.preventDefault();
+              Store.update(s => { s.checkin.closingChecklist.push({ id: "cc" + Date.now(), text: mEl.querySelector("#cca-txt").value.trim(), done: false }); });
+              app.closeModal();
+              app.toast("Checklist ditambahkan!");
+              app.render(true);
+            });
+          });
+        });
+        el.querySelectorAll("[data-close-del]").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            Store.update(s => { s.checkin.closingChecklist = s.checkin.closingChecklist.filter(x => x.id !== btn.dataset.closeDel); });
+            app.toast("Checklist dihapus");
+            app.render(true);
+          });
+        });
+        el.querySelectorAll("[data-dl-edit]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const dl = Store.get().deadlines.find(d => d.id === btn.dataset.dlEdit);
+            if (!dl) return;
+            app.openModal(`
+              <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Edit Deadline</h3>
+              <form id="dle-form">
+                <div class="field-group"><label class="field-label">Judul</label><div class="field-input-wrap"><input id="dle-title" value="${esc(dl.title)}" required /></div></div>
+                <div class="field-group"><label class="field-label">Next Action</label><div class="field-input-wrap"><input id="dle-next" value="${esc(dl.nextAction || "")}" /></div></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <div class="field-group"><label class="field-label">Area</label><div class="field-input-wrap"><input id="dle-area" value="${esc(dl.area)}" required /></div></div>
+                  <div class="field-group"><label class="field-label">Deadline</label><div class="field-input-wrap"><input id="dle-date" type="date" value="${esc(dl.deadline)}" required /></div></div>
+                </div>
+                <button type="submit" class="btn-primary">Simpan Perubahan</button>
+              </form>
+            `, (mEl) => {
+              mEl.querySelector("#dle-form").addEventListener("submit", ev => {
+                ev.preventDefault();
+                Store.update(s => {
+                  const t = s.deadlines.find(d => d.id === dl.id);
+                  if (t) {
+                    t.title = mEl.querySelector("#dle-title").value.trim() || t.title;
+                    t.nextAction = mEl.querySelector("#dle-next").value.trim();
+                    t.area = mEl.querySelector("#dle-area").value.trim() || t.area;
+                    t.deadline = mEl.querySelector("#dle-date").value || t.deadline;
+                  }
+                });
+                app.closeModal();
+                app.toast("Deadline diperbarui!");
+                app.render(true);
+              });
+            });
           });
         });
 

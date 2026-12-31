@@ -126,6 +126,10 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                     <div class="nb-todo-row ${t.done ? "is-done" : ""}" data-nb-top="${t.id}">
                       <span class="nb-num-badge ${t.done ? "done" : ""}">${t.done ? "✓" : idx + 1}</span>
                       <span class="nb-todo-text">${esc(t.text)}</span>
+                      <span style="display:inline-flex;gap:4px;flex-shrink:0;">
+                        <button type="button" class="mini-act-btn" data-nb-top-edit="${t.id}">Edit</button>
+                        <button type="button" class="mini-act-btn danger" data-nb-top-del="${t.id}">×</button>
+                      </span>
                     </div>
                   `).join("")}
                 </div>
@@ -136,6 +140,10 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                     <div class="nb-todo-row ${t.done ? "is-done" : ""}" data-nb-extra="${t.id}">
                       <span class="check-box ${t.done ? "checked" : ""}" style="width:18px;height:18px;">${Icons.get("check", 11, 2.8)}</span>
                       <span class="nb-todo-text">${esc(t.text)}</span>
+                      <span style="display:inline-flex;gap:4px;flex-shrink:0;">
+                        <button type="button" class="mini-act-btn" data-nb-ex-edit="${t.id}">Edit</button>
+                        <button type="button" class="mini-act-btn danger" data-nb-ex-del="${t.id}">×</button>
+                      </span>
                     </div>
                   `).join("")}
                 </div>
@@ -198,6 +206,71 @@ window.Notesy.Screens = window.Notesy.Screens || {};
               }
             });
             window.Notesy.Themes?.playPop(600);
+            app.render(true);
+          });
+        });
+
+        el.querySelectorAll("[data-nb-top-edit]").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const item = Store.get().notebook.top3.find(x => x.id === btn.dataset.nbTopEdit);
+            if (!item) return;
+            app.openModal(`
+              <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Edit Top 3 Item</h3>
+              <form id="nbte-form">
+                <div class="field-group"><div class="field-input-wrap"><input id="nbte-inp" value="${esc(item.text)}" required /></div></div>
+                <button type="submit" class="btn-primary">Simpan</button>
+              </form>
+            `, (mEl) => {
+              mEl.querySelector("#nbte-form").addEventListener("submit", ev => {
+                ev.preventDefault();
+                Store.update(s => {
+                  const t = s.notebook.top3.find(x => x.id === item.id);
+                  if (t) t.text = mEl.querySelector("#nbte-inp").value.trim() || t.text;
+                });
+                app.closeModal();
+                app.render(true);
+              });
+            });
+          });
+        });
+        el.querySelectorAll("[data-nb-top-del]").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            Store.update(s => { s.notebook.top3 = s.notebook.top3.filter(x => x.id !== btn.dataset.nbTopDel); });
+            app.toast("Item dihapus");
+            app.render(true);
+          });
+        });
+        el.querySelectorAll("[data-nb-ex-edit]").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const item = Store.get().notebook.extraTodos.find(x => x.id === btn.dataset.nbExEdit);
+            if (!item) return;
+            app.openModal(`
+              <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Edit To-Do Item</h3>
+              <form id="nbee-form">
+                <div class="field-group"><div class="field-input-wrap"><input id="nbee-inp" value="${esc(item.text)}" required /></div></div>
+                <button type="submit" class="btn-primary">Simpan</button>
+              </form>
+            `, (mEl) => {
+              mEl.querySelector("#nbee-form").addEventListener("submit", ev => {
+                ev.preventDefault();
+                Store.update(s => {
+                  const t = s.notebook.extraTodos.find(x => x.id === item.id);
+                  if (t) t.text = mEl.querySelector("#nbee-inp").value.trim() || t.text;
+                });
+                app.closeModal();
+                app.render(true);
+              });
+            });
+          });
+        });
+        el.querySelectorAll("[data-nb-ex-del]").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            Store.update(s => { s.notebook.extraTodos = s.notebook.extraTodos.filter(x => x.id !== btn.dataset.nbExDel); });
+            app.toast("Item dihapus");
             app.render(true);
           });
         });
@@ -406,7 +479,8 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                   <div class="ci-row" style="cursor:default;">
                     <span style="color:var(--rose-600);font-weight:800;">•</span>
                     <span class="ci-text">${esc(ev)}</span>
-                    <button type="button" data-mo-del="${i}" style="font-size:11px;color:var(--text-muted);">×</button>
+                    <button type="button" class="mini-act-btn" data-mo-edit="${i}">Edit</button>
+                    <button type="button" class="mini-act-btn danger" data-mo-del="${i}">×</button>
                   </div>
                 `).join("")}
                 ${!dayDeadlines.length && !dayEvents.length ? `<span style="font-size:12px;color:var(--text-muted);">Belum ada agenda di tanggal ini.</span>` : ""}
@@ -447,6 +521,31 @@ window.Notesy.Screens = window.Notesy.Screens || {};
           });
           app.toast("📅 Agenda ditambahkan!");
           app.render(true);
+        });
+        el.querySelectorAll("[data-mo-edit]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.dataset.moEdit);
+            const cur = (Store.get().calendar2027.events[selectedKey] || [])[idx] || "";
+            app.openModal(`
+              <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Edit Agenda</h3>
+              <form id="moe-form">
+                <div class="field-group"><div class="field-input-wrap"><input id="moe-inp" value="${esc(cur)}" required /></div></div>
+                <button type="submit" class="btn-primary">Simpan</button>
+              </form>
+            `, (mEl) => {
+              mEl.querySelector("#moe-form").addEventListener("submit", ev => {
+                ev.preventDefault();
+                const val = mEl.querySelector("#moe-inp").value.trim();
+                if (!val) return;
+                Store.update(s => {
+                  if (s.calendar2027.events[selectedKey]) s.calendar2027.events[selectedKey][idx] = val;
+                });
+                app.closeModal();
+                app.toast("Agenda diperbarui!");
+                app.render(true);
+              });
+            });
+          });
         });
         el.querySelectorAll("[data-mo-del]").forEach(btn => {
           btn.addEventListener("click", () => {

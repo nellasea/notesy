@@ -777,13 +777,16 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             </div>
             <div class="envelope-grid">
               ${rv.letters.map(lt => `
-                <button type="button" class="envelope-card" data-open-letter="${lt.id}" style="background:linear-gradient(135deg, ${lt.color} 0%, #5B000A 100%);">
+                <div class="envelope-card" data-open-letter="${lt.id}" style="background:linear-gradient(135deg, ${lt.color} 0%, #5B000A 100%);cursor:pointer;">
                   <div class="envelope-flap"></div>
-                  <div class="envelope-seal">${lt.opened ? "🔓" : "💌"}</div>
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+                    <div class="envelope-seal">${lt.opened ? "🔓" : "💌"}</div>
+                    <button type="button" class="mini-act-btn danger" data-lt-del="${lt.id}" style="background:rgba(255,255,255,0.22);color:#fff;border-color:rgba(255,255,255,0.35);">Hapus</button>
+                  </div>
                   <span class="envelope-to">${esc(lt.recipient)}</span>
                   <strong>${esc(lt.title)}</strong>
                   <span class="envelope-date">Buka: ${esc(lt.unlockDate)}</span>
-                </button>
+                </div>
               `).join("")}
             </div>
           `}
@@ -791,6 +794,14 @@ window.Notesy.Screens = window.Notesy.Screens || {};
       `,
       bind(el, app) {
         el.querySelector("#rv-back").addEventListener("click", () => app.navigate("home"));
+        el.querySelectorAll("[data-lt-del]").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            Store.update(s => { s.reviews.letters = s.reviews.letters.filter(x => x.id !== btn.dataset.ltDel); });
+            app.toast("Surat dihapus");
+            app.render(true);
+          });
+        });
         el.querySelectorAll("[data-rvtab]").forEach(btn => {
           btn.addEventListener("click", () => {
             Store.update(s => { s.reviews.tab = btn.dataset.rvtab; });
@@ -1433,9 +1444,12 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                     <div class="bar-track" style="height:8px;margin-bottom:10px;">
                       <div class="bar-fill" style="width:${pct}%;background:var(--grad-brand);"></div>
                     </div>
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                       <button type="button" class="pill-btn brand" data-bk-inc="${bk.id}" style="font-size:12px;padding:6px 12px;">+15 halaman</button>
-                      <button type="button" class="mini-act-btn danger" data-bk-del="${bk.id}">Hapus</button>
+                      <span style="display:inline-flex;gap:5px;">
+                        <button type="button" class="mini-act-btn" data-bk-edit="${bk.id}">Edit</button>
+                        <button type="button" class="mini-act-btn danger" data-bk-del="${bk.id}">Hapus</button>
+                      </span>
                     </div>
                   </div>
                 `;
@@ -1578,6 +1592,43 @@ window.Notesy.Screens = window.Notesy.Screens || {};
         };
 
         el.querySelector("#lf-back").addEventListener("click", () => { stopAllTimers(); app.navigate("home"); });
+        el.querySelectorAll("[data-bk-edit]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const bk = Store.get().lifestyle.books.find(x => x.id === btn.dataset.bkEdit);
+            if (!bk) return;
+            app.openModal(`
+              <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Edit Buku</h3>
+              <form id="bke-lf-form">
+                <div class="field-group"><label class="field-label">Judul</label><div class="field-input-wrap"><input id="bkelf-title" value="${esc(bk.title)}" required /></div></div>
+                <div class="field-group"><label class="field-label">Penulis</label><div class="field-input-wrap"><input id="bkelf-auth" value="${esc(bk.author)}" required /></div></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <div class="field-group"><label class="field-label">Halaman Saat Ini</label><div class="field-input-wrap"><input id="bkelf-pg" type="number" min="0" value="${bk.page}" required /></div></div>
+                  <div class="field-group"><label class="field-label">Total Halaman</label><div class="field-input-wrap"><input id="bkelf-tot" type="number" min="1" value="${bk.totalPages}" required /></div></div>
+                </div>
+                <div class="field-group"><label class="field-label">Kutipan Favorit</label><div class="field-input-wrap"><input id="bkelf-q" value="${esc(bk.quote || "")}" /></div></div>
+                <button type="submit" class="btn-primary">Simpan Buku</button>
+              </form>
+            `, (mEl) => {
+              mEl.querySelector("#bke-lf-form").addEventListener("submit", ev => {
+                ev.preventDefault();
+                Store.update(s => {
+                  const t = s.lifestyle.books.find(x => x.id === bk.id);
+                  if (t) {
+                    t.title = mEl.querySelector("#bkelf-title").value.trim();
+                    t.author = mEl.querySelector("#bkelf-auth").value.trim();
+                    t.page = Math.max(0, Number(mEl.querySelector("#bkelf-pg").value) || 0);
+                    t.totalPages = Math.max(1, Number(mEl.querySelector("#bkelf-tot").value) || t.totalPages);
+                    t.quote = mEl.querySelector("#bkelf-q").value.trim();
+                    t.status = t.page >= t.totalPages ? "done" : t.page > 0 ? "reading" : "want";
+                  }
+                });
+                app.closeModal();
+                app.toast("Buku diperbarui!");
+                app.render(true);
+              });
+            });
+          });
+        });
         el.querySelectorAll("[data-lftab]").forEach(btn => {
           btn.addEventListener("click", () => {
             stopAllTimers();

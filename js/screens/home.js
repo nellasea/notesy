@@ -895,7 +895,7 @@ window.Notesy.Screens.home = () => {
                 <span style="width:30px;height:30px;border-radius:10px;background:var(--violet-100);color:var(--kpi-study-accent);display:grid;place-items:center;">${Icons.get("moon", 16)}</span>
                 <strong style="font-size:15px;">Sleep</strong>
               </div>
-              <span id="sleep-time-span" style="font-size:11.5px;color:var(--text-muted);font-variant-numeric:tabular-nums;">${state.sleep.bedTime} → ${wakeTimeLive}</span>
+              <button type="button" id="sleep-time-span" title="Tap untuk atur jam tidur" style="font-size:11.5px;color:var(--text-muted);font-variant-numeric:tabular-nums;padding:4px 8px;border-radius:999px;background:var(--bg-subtle);">${state.sleep.bedTime} → ${wakeTimeLive} ✎</button>
             </div>
 
             <div class="sleep-arc-wrap">
@@ -906,12 +906,16 @@ window.Notesy.Screens.home = () => {
               </div>
             </div>
 
-            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:4px;">
               ${state.sleep.checks.map(ch => `
-                <button class="pill-btn ${ch.done ? "active-chip" : ""}" data-sleep-chk="${ch.id}" style="font-size:11px;padding:6px 10px;">
-                  ${ch.done ? "✓" : "○"} ${escHome(ch.text)}
-                </button>
+                <span style="display:inline-flex;align-items:center;gap:3px;">
+                  <button class="pill-btn ${ch.done ? "active-chip" : ""}" data-sleep-chk="${ch.id}" style="font-size:11px;padding:6px 10px;">
+                    ${ch.done ? "✓" : "○"} ${escHome(ch.text)}
+                  </button>
+                  <button type="button" class="mini-act-btn danger" data-sleep-del="${ch.id}" style="padding:3px 6px;" title="Hapus">×</button>
+                </span>
               `).join("")}
+              <button type="button" class="pill-btn" id="btn-add-sleep-chk" style="font-size:11px;padding:6px 10px;">+ Check</button>
             </div>
           </div>
         </section>
@@ -1234,6 +1238,58 @@ window.Notesy.Screens.home = () => {
         arcSvg.addEventListener("pointercancel", endDrag);
       }
 
+      el.querySelector("#sleep-time-span")?.addEventListener("click", () => {
+        const cur = Store.get().sleep;
+        app.openModal(`
+          <h3 style="font-size:17px;font-weight:800;margin-bottom:12px;">Atur Jam Tidur</h3>
+          <form id="bed-form">
+            <div class="field-group">
+              <label class="field-label">Jam Tidur (24j)</label>
+              <div class="field-input-wrap"><input id="bed-val" type="time" value="${cur.bedTime || "23:00"}" required /></div>
+            </div>
+            <button type="submit" class="btn-primary">Simpan Jam Tidur</button>
+          </form>
+        `, (mEl) => {
+          mEl.querySelector("#bed-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const bt = mEl.querySelector("#bed-val").value || "23:00";
+            Store.update(s => {
+              s.sleep.bedTime = bt;
+              s.sleep.wakeTime = calcWakeTime(bt, s.sleep.hours);
+            });
+            app.closeModal();
+            app.toast(`Jam tidur diatur ke ${bt}`);
+            app.render(true);
+          });
+        });
+      });
+      el.querySelectorAll("[data-sleep-del]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          Store.update(s => { s.sleep.checks = s.sleep.checks.filter(c => c.id !== btn.dataset.sleepDel); });
+          app.toast("Checklist tidur dihapus");
+          app.render(true);
+        });
+      });
+      el.querySelector("#btn-add-sleep-chk")?.addEventListener("click", () => {
+        app.openModal(`
+          <h3 style="font-size:17px;font-weight:800;margin-bottom:12px;">Tambah Checklist Tidur</h3>
+          <form id="sc-add-form">
+            <div class="field-group"><div class="field-input-wrap"><input id="sc-add-inp" placeholder="e.g. No phone 30m before bed" required /></div></div>
+            <button type="submit" class="btn-primary">Tambah</button>
+          </form>
+        `, (mEl) => {
+          mEl.querySelector("#sc-add-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const text = mEl.querySelector("#sc-add-inp").value.trim();
+            if (!text) return;
+            Store.update(s => { s.sleep.checks.push({ id: "sl" + Date.now(), text, done: false }); });
+            app.closeModal();
+            app.toast("Checklist tidur ditambahkan!");
+            app.render(true);
+          });
+        });
+      });
       el.querySelectorAll("[data-sleep-chk]").forEach(btn => {
         btn.addEventListener("click", () => {
           Store.update(s => {
