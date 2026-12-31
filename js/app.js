@@ -250,7 +250,11 @@
         </div>
 
         <button class="sb-user-pill" data-sb-nav="profile">
-          <div class="avatar-circle" style="width:32px;height:32px;font-size:11.5px;">${initials}</div>
+          <div class="avatar-circle" style="width:34px;height:34px;font-size:${state.user.avatarEmoji ? "16px" : "11.5px"};overflow:hidden;padding:0;">
+            ${state.user.avatar
+              ? `<img src="${state.user.avatar}" alt="Avatar" class="profile-avatar-img" />`
+              : (state.user.avatarEmoji || initials)}
+          </div>
           <div style="min-width:0;flex:1;">
             <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${state.user.name}</strong>
             <span>${window.Notesy.Cloud?.getStatus().signedIn ? "☁️ Cloud Synced" : "Account, Cloud & Backup"}</span>

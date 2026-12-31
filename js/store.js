@@ -14,6 +14,8 @@ window.Notesy.Store = (() => {
         name: "Notesy User",
         email: "",
         phone: "",
+        avatar: "",
+        avatarEmoji: "",
         bio: "Organizing study, daily habits & personal goals",
         focusInterests: ["Study & Exams", "Daily Habits", "Personal Finance", "Journaling"]
       },

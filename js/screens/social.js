@@ -439,18 +439,21 @@ window.Notesy.Screens.profile = () => {
           <div class="hero-overlay"></div>
           <div class="hero-top">
             <div style="display:flex;align-items:center;gap:14px;">
-              <div style="width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,0.22);border:2px solid #fff;display:grid;place-items:center;font-size:20px;font-weight:800;">
-                ${esc(initials)}
-              </div>
+              <button type="button" class="profile-avatar-btn" id="btn-avatar-edit" title="Ketuk untuk ganti foto atau avatar" aria-label="Ganti Foto Profil">
+                ${state.user.avatar
+                  ? `<img src="${state.user.avatar}" alt="Foto Profil" class="profile-avatar-img" />`
+                  : `<span style="font-size:${state.user.avatarEmoji ? "30px" : "22px"};line-height:1;">${esc(state.user.avatarEmoji || initials)}</span>`}
+                <span class="profile-avatar-cam" aria-hidden="true">📷</span>
+              </button>
               <div>
                 <h1 style="font-family:var(--font-serif);font-size:32px;font-weight:400;line-height:1.05;">${esc(state.user.name)}</h1>
                 <p style="font-size:12.5px;opacity:0.9;">${esc(state.user.email || "Guest Workspace (Local)")}</p>
-                <span style="font-size:11px;opacity:0.8;">${esc(state.user.bio)}</span>
+                <span style="font-size:11.5px;opacity:0.85;">${esc(state.user.bio)}</span>
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="pill-btn" id="btn-edit-profile" style="background:rgba(255,255,255,0.22);border-color:rgba(255,255,255,0.36);color:#fff;">
-                Edit Profile
+                ✏️ Edit Profile
               </button>
               <button type="button" class="pill-btn" id="btn-logout" style="background:rgba(255,255,255,0.22);border-color:rgba(255,255,255,0.36);color:#fff;">
                 ${Icons.get("logout", 14)} Log out
@@ -1021,40 +1024,155 @@ window.Notesy.Screens.profile = () => {
         };
         reader.readAsText(file);
       });
-      el.querySelector("#btn-edit-profile")?.addEventListener("click", () => {
+      const compressAvatarFile = (file) => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Gagal membaca gambar"));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Format gambar tidak didukung"));
+          img.onload = () => {
+            const size = 240;
+            const canvas = document.createElement("canvas");
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext("2d");
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            resolve(canvas.toDataURL("image/jpeg", 0.84));
+          };
+          img.src = String(reader.result || "");
+        };
+        reader.readAsDataURL(file);
+      });
+
+      const openEditProfileModal = () => {
         const cur = Store.get().user;
+        let draftAvatar = cur.avatar || "";
+        let draftEmoji = cur.avatarEmoji || "";
+        const avatarEmojis = ["", "🌸", "🦋", "🧸", "✨", "🍓", "🎀", "🐱", "🌙"];
+
+        const renderPreviewHtml = (nameVal) => {
+          if (draftAvatar) return `<img src="${draftAvatar}" alt="Preview" class="profile-avatar-img" />`;
+          if (draftEmoji) return `<span style="font-size:34px;line-height:1;">${esc(draftEmoji)}</span>`;
+          const init = (nameVal || "NU").trim().split(/\s+/).map(p => p[0]).join("").slice(0, 2).toUpperCase() || "NU";
+          return `<span>${esc(init)}</span>`;
+        };
+
         app.openModal(`
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-            <h3 style="font-size:17px;font-weight:800;">Edit Profile</h3>
+            <h3 style="font-size:18px;font-weight:800;">Update Profil</h3>
             <button type="button" class="icon-btn" id="pe-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
           </div>
           <form id="prof-edit-form">
+            <div class="avatar-picker-wrap">
+              <div class="avatar-picker-preview" id="pe-preview">
+                ${renderPreviewHtml(cur.name)}
+              </div>
+              <div style="flex:1;min-width:0;">
+                <strong style="font-size:13.5px;display:block;margin-bottom:4px;">Foto / Avatar Profil</strong>
+                <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                  <label class="pill-btn brand" style="cursor:pointer;font-size:11.5px;padding:6px 11px;">
+                    📷 Pilih Foto
+                    <input id="pe-file" type="file" accept="image/*" style="display:none;" />
+                  </label>
+                  <button type="button" class="pill-btn" id="pe-clear-photo" style="font-size:11.5px;padding:6px 10px;display:${draftAvatar ? "inline-flex" : "none"};">Hapus Foto</button>
+                </div>
+                <span style="font-size:11px;color:var(--text-muted);display:block;margin-top:5px;">Bisa unggah foto dari galeri atau pilih emot di bawah</span>
+              </div>
+            </div>
+
             <div class="field-group">
-              <label class="field-label">Display Name</label>
-              <div class="field-input-wrap"><input id="pe-name" value="${esc(cur.name || "")}" placeholder="Your name" required /></div>
+              <label class="field-label">Atau Pilih Emot Avatar</label>
+              <div class="avatar-emoji-row" id="pe-emoji-row">
+                ${avatarEmojis.map(em => `
+                  <button type="button" class="avatar-emoji-btn ${!draftAvatar && draftEmoji === em ? "active" : ""}" data-pe-em="${esc(em)}">
+                    ${em || `<span style="font-size:11.5px;font-weight:700;">Inisial</span>`}
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">Nama Tampilan</label>
+              <div class="field-input-wrap"><input id="pe-name" value="${esc(cur.name || "")}" placeholder="Nama kamu..." required /></div>
             </div>
             <div class="field-group">
-              <label class="field-label">Short Bio</label>
-              <div class="field-input-wrap"><input id="pe-bio" value="${esc(cur.bio || "")}" placeholder="e.g. Student • Organizing study & daily habits" /></div>
+              <label class="field-label">Bio Singkat</label>
+              <div class="field-input-wrap"><input id="pe-bio" value="${esc(cur.bio || "")}" placeholder="Contoh: Mahasiswa • Fokus kuliah & self-care" /></div>
             </div>
-            <button type="submit" class="btn-primary">Save Profile</button>
+            <div class="field-group">
+              <label class="field-label">No. HP / WhatsApp (Opsional)</label>
+              <div class="field-input-wrap"><input id="pe-phone" value="${esc(cur.phone || "")}" placeholder="08xxxxxxxxxx" /></div>
+            </div>
+            <button type="submit" class="btn-primary">Simpan Perubahan Profil</button>
           </form>
         `, (mEl) => {
+          const prevEl = mEl.querySelector("#pe-preview");
+          const nameInp = mEl.querySelector("#pe-name");
+          const clearBtn = mEl.querySelector("#pe-clear-photo");
+          const refreshPreview = () => {
+            if (prevEl) prevEl.innerHTML = renderPreviewHtml(nameInp.value);
+            if (clearBtn) clearBtn.style.display = draftAvatar ? "inline-flex" : "none";
+            mEl.querySelectorAll("[data-pe-em]").forEach(b => {
+              b.classList.toggle("active", !draftAvatar && draftEmoji === b.dataset.peEm);
+            });
+          };
+
           mEl.querySelector("#pe-close")?.addEventListener("click", () => app.closeModal());
-          mEl.querySelector("#prof-edit-form").addEventListener("submit", (e) => {
+          nameInp?.addEventListener("input", () => { if (!draftAvatar && !draftEmoji) refreshPreview(); });
+
+          mEl.querySelector("#pe-file")?.addEventListener("change", async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+              draftAvatar = await compressAvatarFile(file);
+              draftEmoji = "";
+              refreshPreview();
+              app.toast("📷 Foto siap! Klik Simpan untuk menerapkan.");
+            } catch (_) {
+              app.toast("Gagal memproses foto — coba pilih gambar lain");
+            }
+          });
+
+          clearBtn?.addEventListener("click", () => {
+            draftAvatar = "";
+            refreshPreview();
+          });
+
+          mEl.querySelectorAll("[data-pe-em]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              draftAvatar = "";
+              draftEmoji = btn.dataset.peEm;
+              refreshPreview();
+            });
+          });
+
+          mEl.querySelector("#prof-edit-form").addEventListener("submit", async (e) => {
             e.preventDefault();
-            const nextName = mEl.querySelector("#pe-name").value.trim() || "Notesy User";
+            const nextName = nameInp.value.trim() || "Notesy User";
             const nextBio = mEl.querySelector("#pe-bio").value.trim();
+            const nextPhone = mEl.querySelector("#pe-phone").value.trim();
             Store.update(s => {
               s.user.name = nextName;
               s.user.bio = nextBio;
+              s.user.phone = nextPhone;
+              s.user.avatar = draftAvatar;
+              s.user.avatarEmoji = draftEmoji;
             });
             app.closeModal();
-            app.toast("Profile updated!");
+            app.toast("✨ Profil berhasil diperbarui!");
             app.render(true);
+            if (Cloud?.getStatus().signedIn) {
+              Cloud.pushNow(true);
+            }
           });
         });
-      });
+      };
+
+      el.querySelector("#btn-edit-profile")?.addEventListener("click", openEditProfileModal);
+      el.querySelector("#btn-avatar-edit")?.addEventListener("click", openEditProfileModal);
 
       el.querySelector("#btn-onboarding")?.addEventListener("click", () => app.navigate("welcome"));
       el.querySelector("#btn-reset")?.addEventListener("click", () => {
