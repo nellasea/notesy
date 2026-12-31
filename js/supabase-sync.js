@@ -119,11 +119,11 @@ window.Notesy.Cloud = (() => {
     }
   }
 
-  async function pushNow() {
+  async function pushNow(force = false) {
     const sb = initClient();
     const { Store } = window.Notesy;
     if (!sb || !currentUser) return false;
-    if (Store.get().preferences?.autoSync === false) return false;
+    if (!force && Store.get().preferences?.autoSync === false) return false;
 
     syncStatus = "syncing";
     syncError = "";

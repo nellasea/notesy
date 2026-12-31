@@ -198,8 +198,9 @@ window.Notesy.Notifications = (() => {
     bannerTimeout = setTimeout(dismiss, 7500);
   }
 
-  function fire({ title, body, route = "home", tag, skipLog = false }) {
+  function fire({ title, body, route = "home", tag, skipLog = false, force = false }) {
     const Store = window.Notesy.Store;
+    const st = Store?.get();
     const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 
     if (!skipLog && Store) {
@@ -218,9 +219,13 @@ window.Notesy.Notifications = (() => {
       });
     }
 
-    playChime();
-    showInAppBanner({ title, body, route });
-    deliverNative(title, body, { route, tag });
+    // Focus Mode silences popups & chime while still recording alerts in the inbox
+    const focusSilence = Boolean(st?.preferences?.focusMode) && !force;
+    if (!focusSilence) {
+      playChime();
+      showInAppBanner({ title, body, route });
+      deliverNative(title, body, { route, tag });
+    }
     updateBellBadges();
   }
 
