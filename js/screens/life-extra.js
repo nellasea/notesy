@@ -1041,7 +1041,16 @@ window.Notesy.Screens = window.Notesy.Screens || {};
     ];
     const pose = yogaPoses[lf.yogaPoseIdx % yogaPoses.length];
     const fmtSec = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-    const trip = lf.trips[0];
+    const trips = Array.isArray(lf.trips) ? lf.trips : [];
+    const activeTripIdx = Math.min(Math.max(0, Number(lf.activeTripIdx || 0)), Math.max(0, trips.length - 1));
+    const trip = trips[activeTripIdx] || null;
+    const calcDaysLeft = (t) => {
+      if (t?.startDate) {
+        const diff = Math.ceil((new Date(t.startDate + "T00:00:00") - new Date()) / 86400000);
+        return Math.max(0, diff);
+      }
+      return Number(t?.daysLeft || 0);
+    };
 
     // Real live activity progress mapped to 6 blooming flowers in Focus Garden!
     const careTotal = Math.max(1, lf.selfCareChecks.length);
@@ -1154,7 +1163,8 @@ window.Notesy.Screens = window.Notesy.Screens || {};
               <p>Jaga energi harian, yoga, nutrisi, bacaan, rumah & lihat bungamu mekar</p>
             </div>
             ${tab === "books" ? `<button class="pill-btn brand" id="lf-add-book">${Icons.get("plus", 14, 2.4)} Buku</button>` : ""}
-            ${tab === "travel" ? `<button class="pill-btn brand" id="lf-add-pack">${Icons.get("plus", 14, 2.4)} Packing</button>` : ""}
+            ${tab === "travel" ? `<button class="pill-btn brand" id="lf-add-trip">${Icons.get("plus", 14, 2.4)} Tujuan Baru</button>` : ""}
+            ${tab === "home" ? `<button class="pill-btn brand" id="lf-add-room">${Icons.get("plus", 14, 2.4)} Area</button>` : ""}
           </div>
 
           <div class="seg-tabs cols-5">
@@ -1290,62 +1300,115 @@ window.Notesy.Screens = window.Notesy.Screens || {};
               </div>
             </div>
           ` : tab === "travel" ? `
-            <!-- Boarding Pass Trip Card + Itinerary + Bookings + Packing List -->
+            <!-- Multi-Destination Selector Bar -->
+            <div class="trip-chip-bar">
+              ${trips.map((tr, idx) => `
+                <button type="button" class="trip-chip ${idx === activeTripIdx ? "active" : ""}" data-pick-trip="${idx}">
+                  ✈️ ${esc(tr.city || tr.to || "Perjalanan")}
+                </button>
+              `).join("")}
+              <button type="button" class="pill-btn" id="tr-add-trip-chip" style="font-size:12px;padding:7px 12px;">+ Tambah Tujuan</button>
+            </div>
+
             ${trip ? `
+              <!-- Editable Boarding Pass -->
               <div class="boarding-pass" style="margin-bottom:16px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
                   <div>
-                    <span class="ws-tag" style="margin:0;">BOARDING PASS • ${trip.daysLeft} HARI LAGI</span>
-                    <h2 style="font-size:24px;font-weight:700;margin-top:6px;">${esc(trip.from)} ✈️ ${esc(trip.to)} — ${esc(trip.city)}</h2>
-                    <p style="font-size:13px;opacity:0.9;">${esc(trip.dates)} • Budget: ${Store.formatIDR(trip.budget)}</p>
+                    <span class="ws-tag" style="margin:0;">BOARDING PASS • ${calcDaysLeft(trip)} HARI LAGI</span>
+                    <h2 style="font-size:23px;font-weight:700;margin-top:6px;">${esc(trip.from)} ✈️ ${esc(trip.to)} — ${esc(trip.city)}</h2>
+                    <p style="font-size:13px;opacity:0.92;margin-top:2px;">${esc(trip.dates || "Tanggal fleksibel")} • Budget: ${Store.formatIDR(trip.budget || 0)}</p>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="pill-btn" id="tr-edit-trip" style="font-size:11.5px;padding:6px 11px;">Edit Tujuan</button>
+                    ${trips.length > 1 ? `<button type="button" class="mini-act-btn danger" id="tr-del-trip">Hapus</button>` : ""}
                   </div>
                 </div>
               </div>
 
               <div class="bento-2col">
                 <div style="display:flex;flex-direction:column;gap:14px;">
+                  <!-- Editable Day-by-Day Itinerary -->
                   <div class="card">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                      <strong style="font-size:15.5px;">Day-by-Day Itinerary</strong>
-                      <button type="button" class="section-link" id="tr-add-agenda">+ Agenda</button>
+                      <div>
+                        <strong style="font-size:15.5px;display:block;">🗓️ Rencana Perjalanan (Itinerary)</strong>
+                        <span style="font-size:11.5px;color:var(--text-secondary);">Ketuk teks untuk langsung edit, atau tambah agenda baru</span>
+                      </div>
+                      <button type="button" class="pill-btn brand" id="tr-add-agenda" style="font-size:11.5px;padding:5px 11px;">+ Agenda</button>
                     </div>
-                    ${trip.days.map(d => `
+                    ${(trip.days || []).length ? trip.days.map((d, dIdx) => `
                       <div style="margin-bottom:12px;">
                         <span class="ws-tag" style="margin-bottom:6px;">${esc(d.label)}</span>
-                        ${d.items.map(it => `<div style="font-size:13.5px;padding:4px 0;color:var(--text-primary);">• ${esc(it)}</div>`).join("")}
+                        <div style="display:flex;flex-direction:column;gap:6px;">
+                          ${(d.items || []).map((it, iIdx) => `
+                            <div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px;background:var(--bg-surface-soft);border:1px solid var(--border-subtle);">
+                              <span style="color:var(--rose-500);font-weight:800;">•</span>
+                              <input type="text" class="inline-edit-input" data-ag-edit="${dIdx}:${iIdx}" value="${esc(it)}" style="font-size:13px;" />
+                              <button type="button" class="mini-act-btn danger" data-ag-del="${dIdx}:${iIdx}" aria-label="Hapus agenda">×</button>
+                            </div>
+                          `).join("")}
+                        </div>
                       </div>
-                    `).join("")}
+                    `).join("") : `
+                      <p style="font-size:13px;color:var(--text-secondary);padding:6px 0;">Belum ada rencana kegiatan. Klik "+ Agenda" untuk mulai menyusun itinerary!</p>
+                    `}
                   </div>
+
+                  <!-- Editable Bookings & Codes -->
                   <div class="card">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                      <strong style="font-size:15.5px;">Bookings & Codes</strong>
-                      <button type="button" class="section-link" id="tr-add-booking">+ Booking</button>
+                      <strong style="font-size:15.5px;">🎫 Tiket & Booking</strong>
+                      <button type="button" class="pill-btn brand" id="tr-add-booking" style="font-size:11.5px;padding:5px 11px;">+ Booking</button>
                     </div>
-                    ${trip.bookings.map(b => `
-                      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-subtle);">
-                        <div><strong style="font-size:13.5px;display:block;">${esc(b.title)}</strong><span style="font-size:12px;color:var(--text-secondary);">${esc(b.date)}</span></div>
-                        <span class="time-badge">${esc(b.code)}</span>
+                    ${(trip.bookings || []).length ? trip.bookings.map((b, bIdx) => `
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border-subtle);flex-wrap:wrap;">
+                        <div style="flex:1;min-width:130px;">
+                          <strong style="font-size:13.5px;display:block;">${esc(b.title)}</strong>
+                          <span style="font-size:12px;color:var(--text-secondary);">${esc(b.date)}</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                          <span class="time-badge">${esc(b.code)}</span>
+                          <button type="button" class="mini-act-btn" data-bk-tr-edit="${bIdx}">Edit</button>
+                          <button type="button" class="mini-act-btn danger" data-bk-tr-del="${bIdx}">×</button>
+                        </div>
                       </div>
-                    `).join("")}
+                    `).join("") : `
+                      <p style="font-size:13px;color:var(--text-secondary);padding:6px 0;">Belum ada catatan tiket atau hotel.</p>
+                    `}
                   </div>
                 </div>
 
+                <!-- Editable & Inline Quick-Add Packing List -->
                 <div class="card" style="align-self:start;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                    <strong style="font-size:15.5px;">Packing List</strong>
-                    <span class="ws-tag" style="margin:0;">${trip.packing.filter(p => p.done).length}/${trip.packing.length} siap</span>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                    <strong style="font-size:15.5px;">🧳 Packing List</strong>
+                    <span class="ws-tag" style="margin:0;">${(trip.packing || []).filter(p => p.done).length}/${(trip.packing || []).length} siap</span>
                   </div>
-                  <div style="display:flex;flex-direction:column;gap:8px;">
-                    ${trip.packing.map((p, idx) => `
-                      <div class="ci-row ${p.done ? "is-done" : ""}" data-pack-idx="${idx}">
-                        <span class="check-box ${p.done ? "checked" : ""}">${Icons.get("check", 12, 2.8)}</span>
-                        <span class="ci-text" style="font-size:13.5px;">${esc(p.text)}</span>
+                  <p style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Centang, edit langsung, atau tambah barang bawaan di bawah:</p>
+                  <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+                    ${(trip.packing || []).length ? trip.packing.map((p, idx) => `
+                      <div class="ci-row ${p.done ? "is-done" : ""}" style="cursor:default;padding:8px 10px;">
+                        <button type="button" class="check-box ${p.done ? "checked" : ""}" data-pack-idx="${idx}" aria-label="Centang">${Icons.get("check", 12, 2.8)}</button>
+                        <input type="text" class="inline-edit-input" data-pack-edit="${idx}" value="${esc(p.text)}" style="font-size:13.5px;${p.done ? "text-decoration:line-through;opacity:0.65;" : ""}" />
+                        <button type="button" class="mini-act-btn danger" data-pack-del="${idx}" aria-label="Hapus barang">×</button>
                       </div>
-                    `).join("")}
+                    `).join("") : `
+                      <p style="font-size:12.5px;color:var(--text-muted);padding:4px 0;">Belum ada daftar barang bawaan.</p>
+                    `}
                   </div>
+                  <form id="pack-quick-form" style="display:flex;gap:8px;">
+                    <input id="pack-quick-inp" class="mini-input" style="flex:1;font-size:13px;" placeholder="+ Tambah barang bawaan (mis. Charger, KTP)..." />
+                    <button type="submit" class="pill-btn brand" style="padding:7px 14px;font-size:12px;">Tambah</button>
+                  </form>
                 </div>
               </div>
-            ` : ""}
+            ` : `
+              <div class="card" style="text-align:center;padding:28px;">
+                <p style="font-size:14px;color:var(--text-secondary);margin-bottom:12px;">Belum ada rencana perjalanan. Mau pergi ke mana berikutnya?</p>
+                <button type="button" class="pill-btn brand" id="tr-empty-add">+ Tambah Tujuan Perjalanan</button>
+              </div>
+            `}
           ` : tab === "books" ? `
             <!-- Books Tracker -->
             <div class="wellness-row">
@@ -1379,47 +1442,80 @@ window.Notesy.Screens = window.Notesy.Screens || {};
               }).join("")}
             </div>
           ` : tab === "home" ? `
-            <!-- Home Care + Meal Plan + Grocery -->
+            <!-- Simple & Fully Customizable Home Areas + Meal Plan + Grocery -->
+            <div class="section-row" style="margin-top:0;">
+              <h2>🏠 Area Rumah & Kerapian (${cleanRooms}/${lf.homeRooms.length} rapi)</h2>
+              <button type="button" class="pill-btn brand" id="home-add-room-btn" style="padding:5px 12px;font-size:12px;">+ Tambah Area</button>
+            </div>
             <div class="room-grid" style="margin-bottom:16px;">
-              ${lf.homeRooms.map(r => `
-                <div class="card" style="text-align:center;padding:16px;">
-                  <div style="font-size:34px;margin-bottom:6px;">${r.emoji}</div>
+              ${lf.homeRooms.length ? lf.homeRooms.map(r => `
+                <div class="card" style="text-align:center;padding:14px;">
+                  <div style="display:flex;justify-content:flex-end;gap:4px;margin-bottom:4px;">
+                    <button type="button" class="mini-act-btn" data-room-edit="${r.id}">Edit</button>
+                    <button type="button" class="mini-act-btn danger" data-room-del="${r.id}">×</button>
+                  </div>
+                  <div style="font-size:32px;margin-bottom:4px;">${esc(r.emoji || "🏠")}</div>
                   <strong style="font-size:14.5px;display:block;">${esc(r.name)}</strong>
-                  <span style="font-size:12px;color:var(--text-secondary);display:block;margin:3px 0 10px;">${r.clean ? "✨ Bersih" : "Perlu dirapikan"} · ${esc(r.lastCleaned)}</span>
+                  <span style="font-size:12px;color:var(--text-secondary);display:block;margin:3px 0 10px;">${r.clean ? "✨ Sudah rapi" : "Perlu dirapikan"} · ${esc(r.lastCleaned)}</span>
                   <button type="button" class="pill-btn ${r.clean ? "" : "brand"}" data-room-clean="${r.id}" style="font-size:12px;width:100%;justify-content:center;">
                     ${r.clean ? "✓ Sudah Rapi" : "Rapikan sekarang"}
                   </button>
                 </div>
-              `).join("")}
+              `).join("") : `
+                <div class="card" style="grid-column:1/-1;text-align:center;padding:22px;">
+                  <p style="font-size:13px;color:var(--text-secondary);">Belum ada area rumah. Klik "+ Tambah Area" untuk menambahkan kamar/meja/dapur sesuai kebutuhanmu!</p>
+                </div>
+              `}
             </div>
 
             <div class="bento-2col">
+              <!-- Editable Meal Plan -->
               <div class="card">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                  <strong style="font-size:15.5px;">🍱 Meal Plan Ringkas</strong>
-                  <button type="button" class="section-link" id="meal-add-btn">+ Hari</button>
-                </div>
-                ${lf.mealPlan.map(m => `
-                  <div style="padding:8px 0;border-bottom:1px solid var(--border-subtle);">
-                    <strong style="font-size:13.5px;color:var(--rose-600);">${esc(m.day)}</strong>
-                    <p style="font-size:13px;color:var(--text-secondary);margin-top:2px;">${esc(m.meal)}</p>
+                  <div>
+                    <strong style="font-size:15.5px;display:block;">🍱 Jadwal Makan (Meal Plan)</strong>
+                    <span style="font-size:11.5px;color:var(--text-secondary);">Tambah, edit, atau hapus menu sesuai seleramu</span>
                   </div>
-                `).join("")}
+                  <button type="button" class="pill-btn brand" id="meal-add-btn" style="font-size:11.5px;padding:5px 11px;">+ Menu</button>
+                </div>
+                ${lf.mealPlan.length ? lf.mealPlan.map((m, idx) => `
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:9px 0;border-bottom:1px solid var(--border-subtle);">
+                    <div style="flex:1;min-width:0;">
+                      <strong style="font-size:13.5px;color:var(--rose-500);display:block;">${esc(m.day)}</strong>
+                      <p style="font-size:13px;color:var(--text-primary);margin-top:2px;line-height:1.45;">${esc(m.meal)}</p>
+                    </div>
+                    <div style="display:flex;gap:5px;flex-shrink:0;">
+                      <button type="button" class="mini-act-btn" data-meal-edit="${idx}">Edit</button>
+                      <button type="button" class="mini-act-btn danger" data-meal-del="${idx}">×</button>
+                    </div>
+                  </div>
+                `).join("") : `
+                  <p style="font-size:13px;color:var(--text-secondary);padding:8px 0;">Belum ada jadwal makan. Klik "+ Menu" untuk mulai mencatat!</p>
+                `}
               </div>
 
+              <!-- Simple Inline Editable & Addable Grocery List -->
               <div class="card">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                  <strong style="font-size:15.5px;">🛒 Grocery List</strong>
-                  <button type="button" class="section-link" id="grc-add-btn">+ Item</button>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <strong style="font-size:15.5px;">🛒 Daftar Belanja</strong>
+                  <span class="ws-tag" style="margin:0;">${grcDone}/${lf.grocery.length} dibeli</span>
                 </div>
-                <div style="display:flex;flex-direction:column;gap:8px;">
-                  ${lf.grocery.map(g => `
-                    <div class="ci-row ${g.done ? "is-done" : ""}" data-grc-id="${g.id}">
-                      <span class="check-box ${g.done ? "checked" : ""}">${Icons.get("check", 12, 2.8)}</span>
-                      <span class="ci-text" style="font-size:13.5px;">${esc(g.text)}</span>
+                <p style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Centang, ketuk teks untuk edit, atau tambah langsung di bawah:</p>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+                  ${lf.grocery.length ? lf.grocery.map(g => `
+                    <div class="ci-row ${g.done ? "is-done" : ""}" style="cursor:default;padding:8px 10px;">
+                      <button type="button" class="check-box ${g.done ? "checked" : ""}" data-grc-id="${g.id}" aria-label="Centang belanja">${Icons.get("check", 12, 2.8)}</button>
+                      <input type="text" class="inline-edit-input" data-grc-edit="${g.id}" value="${esc(g.text)}" style="font-size:13.5px;${g.done ? "text-decoration:line-through;opacity:0.65;" : ""}" />
+                      <button type="button" class="mini-act-btn danger" data-grc-del="${g.id}" aria-label="Hapus item">×</button>
                     </div>
-                  `).join("")}
+                  `).join("") : `
+                    <p style="font-size:12.5px;color:var(--text-muted);padding:4px 0;">Daftar belanja masih kosong.</p>
+                  `}
                 </div>
+                <form id="grc-quick-form" style="display:flex;gap:8px;">
+                  <input id="grc-quick-inp" class="mini-input" style="flex:1;font-size:13px;" placeholder="+ Tambah bahan belanja (mis. Telur, Sayur, Susu)..." />
+                  <button type="submit" class="pill-btn brand" style="padding:7px 14px;font-size:12px;">Tambah</button>
+                </form>
               </div>
             </div>
           ` : `
@@ -1692,91 +1788,242 @@ window.Notesy.Screens = window.Notesy.Screens || {};
           app.render(true);
         });
 
-        // Travel
-        el.querySelectorAll("[data-pack-idx]").forEach(row => {
-          row.addEventListener("click", () => {
-            const idx = Number(row.dataset.packIdx);
-            Store.update(s => {
-              if (s.lifestyle.trips[0]?.packing[idx]) {
-                s.lifestyle.trips[0].packing[idx].done = !s.lifestyle.trips[0].packing[idx].done;
-              }
-            });
-            app.render(true);
-          });
-        });
-
-        el.querySelector("#lf-add-pack")?.addEventListener("click", () => {
+        // Travel — Full Multi-Destination CRUD + Itinerary, Bookings & Packing
+        const openTripModal = (editIdx = null) => {
+          const existing = editIdx !== null ? Store.get().lifestyle.trips[editIdx] : null;
           app.openModal(`
-            <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Tambah Item Packing</h3>
-            <form id="pk-form">
-              <div class="field-group"><div class="field-input-wrap"><input id="pk-inp" placeholder="e.g. Payung lipat / Kamera" required /></div></div>
-              <button type="submit" class="btn-primary">Tambahkan</button>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+              <h3 style="font-size:18px;font-weight:800;">${existing ? "Edit Tujuan Perjalanan" : "Tambah Tujuan Perjalanan"}</h3>
+              <button type="button" class="icon-btn" id="trm-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+            </div>
+            <form id="trip-meta-form">
+              <div class="field-group"><label class="field-label">Mau Pergi ke Mana? (Kota / Destinasi)</label><div class="field-input-wrap"><input id="trm-city" value="${esc(existing?.city || "")}" placeholder="Contoh: Bali, Bandung, Yogyakarta, Tokyo..." required /></div></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="field-group"><label class="field-label">Berangkat Dari</label><div class="field-input-wrap"><input id="trm-from" value="${esc(existing?.from || "Jakarta")}" placeholder="Contoh: Jakarta / CGK" required /></div></div>
+                <div class="field-group"><label class="field-label">Kode / Singkatan Tujuan</label><div class="field-input-wrap"><input id="trm-to" value="${esc(existing?.to || "")}" placeholder="Contoh: DPS / BDO / YIA" /></div></div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="field-group"><label class="field-label">Tanggal Berangkat</label><div class="field-input-wrap"><input id="trm-start" type="date" value="${esc(existing?.startDate || "")}" /></div></div>
+                <div class="field-group"><label class="field-label">Estimasi Budget (Rp)</label><div class="field-input-wrap"><input id="trm-budget" type="number" min="0" step="50000" value="${existing?.budget ?? 1500000}" /></div></div>
+              </div>
+              <div class="field-group"><label class="field-label">Catatan Tanggal / Durasi</label><div class="field-input-wrap"><input id="trm-dates" value="${esc(existing?.dates || "")}" placeholder="Contoh: 12–15 Mei 2027 (4 hari 3 malam)" /></div></div>
+              <button type="submit" class="btn-primary">${existing ? "Simpan Perubahan" : "Buat Rencana Perjalanan ✈️"}</button>
             </form>
           `, (mEl) => {
-            mEl.querySelector("#pk-form").addEventListener("submit", e => {
+            mEl.querySelector("#trm-close")?.addEventListener("click", () => app.closeModal());
+            mEl.querySelector("#trip-meta-form").addEventListener("submit", e => {
               e.preventDefault();
-              const val = mEl.querySelector("#pk-inp").value.trim();
-              if (!val) return;
-              Store.update(s => { s.lifestyle.trips[0].packing.push({ text: val, done: false }); });
+              const city = mEl.querySelector("#trm-city").value.trim();
+              if (!city) return;
+              const from = mEl.querySelector("#trm-from").value.trim() || "Home";
+              const toRaw = mEl.querySelector("#trm-to").value.trim();
+              const to = toRaw ? toRaw.toUpperCase() : city.slice(0, 3).toUpperCase();
+              const startDate = mEl.querySelector("#trm-start").value;
+              const budget = Math.max(0, Number(mEl.querySelector("#trm-budget").value || 0));
+              const dates = mEl.querySelector("#trm-dates").value.trim() || (startDate ? `Berangkat ${startDate}` : "Tanggal fleksibel");
+              const daysLeft = startDate ? Math.max(0, Math.ceil((new Date(startDate + "T00:00:00") - new Date()) / 86400000)) : (existing?.daysLeft ?? 14);
+              Store.update(s => {
+                s.lifestyle.trips = Array.isArray(s.lifestyle.trips) ? s.lifestyle.trips : [];
+                if (existing && s.lifestyle.trips[editIdx]) {
+                  Object.assign(s.lifestyle.trips[editIdx], { city, from, to, startDate, dates, budget, daysLeft });
+                } else {
+                  s.lifestyle.trips.push({
+                    id: "tr" + Date.now(),
+                    city,
+                    from,
+                    to,
+                    startDate,
+                    dates,
+                    budget,
+                    daysLeft,
+                    days: [{ label: "Day 1", items: ["Tiba di tujuan & check-in penginapan"] }],
+                    bookings: [],
+                    packing: [
+                      { text: "KTP / Identitas & dompet", done: false },
+                      { text: "Charger HP & powerbank", done: false },
+                      { text: "Pakaian & perlengkapan pribadi", done: false }
+                    ]
+                  });
+                  s.lifestyle.activeTripIdx = s.lifestyle.trips.length - 1;
+                }
+              });
               app.closeModal();
+              app.toast(existing ? "✈️ Detail perjalanan diperbarui!" : `✈️ Tujuan "${city}" ditambahkan!`);
               app.render(true);
             });
           });
+        };
+
+        const openBookingModal = (editIdx = null) => {
+          const curTrip = Store.get().lifestyle.trips[activeTripIdx];
+          if (!curTrip) return;
+          const existing = editIdx !== null ? curTrip.bookings[editIdx] : null;
+          app.openModal(`
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+              <h3 style="font-size:18px;font-weight:800;">${existing ? "Edit Booking" : "Tambah Tiket / Booking"}</h3>
+              <button type="button" class="icon-btn" id="bkt-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+            </div>
+            <form id="bk-tr-form">
+              <div class="field-group"><label class="field-label">Nama Tiket / Hotel</label><div class="field-input-wrap"><input id="bkt-title" value="${esc(existing?.title || "")}" placeholder="Contoh: Tiket Kereta / Hotel" required /></div></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="field-group"><label class="field-label">Kode Booking</label><div class="field-input-wrap"><input id="bkt-code" value="${esc(existing?.code || "")}" placeholder="Contoh: KODE-123" required /></div></div>
+                <div class="field-group"><label class="field-label">Tanggal / Hari</label><div class="field-input-wrap"><input id="bkt-date" value="${esc(existing?.date || "Day 1")}" required /></div></div>
+              </div>
+              <button type="submit" class="btn-primary">${existing ? "Simpan Booking" : "Tambah Booking"}</button>
+            </form>
+          `, (mEl) => {
+            mEl.querySelector("#bkt-close")?.addEventListener("click", () => app.closeModal());
+            mEl.querySelector("#bk-tr-form").addEventListener("submit", e => {
+              e.preventDefault();
+              const payload = {
+                title: mEl.querySelector("#bkt-title").value.trim(),
+                code: mEl.querySelector("#bkt-code").value.trim().toUpperCase(),
+                date: mEl.querySelector("#bkt-date").value.trim()
+              };
+              if (!payload.title) return;
+              Store.update(s => {
+                const t = s.lifestyle.trips[activeTripIdx];
+                if (!t) return;
+                t.bookings = Array.isArray(t.bookings) ? t.bookings : [];
+                if (existing && t.bookings[editIdx]) t.bookings[editIdx] = payload;
+                else t.bookings.push(payload);
+              });
+              app.closeModal();
+              app.toast(existing ? "🎫 Booking diperbarui!" : "🎫 Booking tersimpan!");
+              app.render(true);
+            });
+          });
+        };
+
+        el.querySelectorAll("[data-pick-trip]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            Store.update(s => { s.lifestyle.activeTripIdx = Number(btn.dataset.pickTrip); });
+            app.render(true);
+          });
+        });
+        el.querySelector("#lf-add-trip")?.addEventListener("click", () => openTripModal(null));
+        el.querySelector("#tr-add-trip-chip")?.addEventListener("click", () => openTripModal(null));
+        el.querySelector("#tr-empty-add")?.addEventListener("click", () => openTripModal(null));
+        el.querySelector("#tr-edit-trip")?.addEventListener("click", () => openTripModal(activeTripIdx));
+        el.querySelector("#tr-del-trip")?.addEventListener("click", () => {
+          Store.update(s => {
+            s.lifestyle.trips.splice(activeTripIdx, 1);
+            s.lifestyle.activeTripIdx = Math.max(0, Math.min(activeTripIdx, s.lifestyle.trips.length - 1));
+          });
+          app.toast("Rencana perjalanan dihapus");
+          app.render(true);
         });
 
         el.querySelector("#tr-add-agenda")?.addEventListener("click", () => {
+          if (!trip) return;
           app.openModal(`
-            <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Tambah Agenda Itinerary</h3>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+              <h3 style="font-size:18px;font-weight:800;">Tambah Agenda Itinerary</h3>
+              <button type="button" class="icon-btn" id="ag-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+            </div>
             <form id="ag-tr-form">
-              <div class="field-group"><label class="field-label">Hari</label><div class="field-input-wrap"><input id="ag-tr-day" value="Day 1" required /></div></div>
-              <div class="field-group"><label class="field-label">Aktivitas & Jam</label><div class="field-input-wrap"><input id="ag-tr-item" placeholder="e.g. 16:00 Sunset di pantai" required /></div></div>
+              <div class="field-group"><label class="field-label">Hari</label><div class="field-input-wrap"><input id="ag-tr-day" value="Day ${(trip.days?.length || 0) || 1}" required /></div></div>
+              <div class="field-group"><label class="field-label">Aktivitas & Jam</label><div class="field-input-wrap"><input id="ag-tr-item" placeholder="Contoh: 16:00 Sunset di pantai / kuliner malam" required /></div></div>
               <button type="submit" class="btn-primary">Simpan Agenda</button>
             </form>
           `, (mEl) => {
+            mEl.querySelector("#ag-close")?.addEventListener("click", () => app.closeModal());
             mEl.querySelector("#ag-tr-form").addEventListener("submit", e => {
               e.preventDefault();
               const dayLbl = mEl.querySelector("#ag-tr-day").value.trim() || "Day 1";
               const txt = mEl.querySelector("#ag-tr-item").value.trim();
               if (!txt) return;
               Store.update(s => {
-                const days = s.lifestyle.trips[0].days;
-                const found = days.find(d => d.label.toLowerCase() === dayLbl.toLowerCase());
+                const t = s.lifestyle.trips[activeTripIdx];
+                if (!t) return;
+                t.days = Array.isArray(t.days) ? t.days : [];
+                const found = t.days.find(d => d.label.toLowerCase() === dayLbl.toLowerCase());
                 if (found) found.items.push(txt);
-                else days.push({ label: dayLbl, items: [txt] });
+                else t.days.push({ label: dayLbl, items: [txt] });
               });
               app.closeModal();
-              app.toast("✈️ Agenda perjalanan ditambahkan!");
+              app.toast("🗓️ Agenda perjalanan ditambahkan!");
               app.render(true);
             });
           });
         });
 
-        el.querySelector("#tr-add-booking")?.addEventListener("click", () => {
-          app.openModal(`
-            <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Tambah Booking</h3>
-            <form id="bk-tr-form">
-              <div class="field-group"><label class="field-label">Nama Booking</label><div class="field-input-wrap"><input id="bkt-title" placeholder="e.g. Tiket Museum / Hotel" required /></div></div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                <div class="field-group"><label class="field-label">Kode Booking</label><div class="field-input-wrap"><input id="bkt-code" placeholder="RES-1234" required /></div></div>
-                <div class="field-group"><label class="field-label">Tanggal</label><div class="field-input-wrap"><input id="bkt-date" value="Jul 19" required /></div></div>
-              </div>
-              <button type="submit" class="btn-primary">Simpan Booking</button>
-            </form>
-          `, (mEl) => {
-            mEl.querySelector("#bk-tr-form").addEventListener("submit", e => {
-              e.preventDefault();
-              Store.update(s => {
-                s.lifestyle.trips[0].bookings.push({
-                  title: mEl.querySelector("#bkt-title").value.trim(),
-                  code: mEl.querySelector("#bkt-code").value.trim().toUpperCase(),
-                  date: mEl.querySelector("#bkt-date").value.trim()
-                });
-              });
-              app.closeModal();
-              app.toast("🎫 Booking tersimpan!");
-              app.render(true);
+        el.querySelectorAll("[data-ag-edit]").forEach(inp => {
+          inp.addEventListener("input", () => {
+            const [dIdx, iIdx] = inp.dataset.agEdit.split(":").map(Number);
+            Store.update(s => {
+              const t = s.lifestyle.trips[activeTripIdx];
+              if (t?.days?.[dIdx]?.items?.[iIdx] !== undefined) t.days[dIdx].items[iIdx] = inp.value;
             });
           });
+        });
+        el.querySelectorAll("[data-ag-del]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const [dIdx, iIdx] = btn.dataset.agDel.split(":").map(Number);
+            Store.update(s => {
+              const t = s.lifestyle.trips[activeTripIdx];
+              if (t?.days?.[dIdx]?.items) {
+                t.days[dIdx].items.splice(iIdx, 1);
+                if (t.days[dIdx].items.length === 0) t.days.splice(dIdx, 1);
+              }
+            });
+            app.render(true);
+          });
+        });
+
+        el.querySelector("#tr-add-booking")?.addEventListener("click", () => openBookingModal(null));
+        el.querySelectorAll("[data-bk-tr-edit]").forEach(btn => {
+          btn.addEventListener("click", () => openBookingModal(Number(btn.dataset.bkTrEdit)));
+        });
+        el.querySelectorAll("[data-bk-tr-del]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.dataset.bkTrDel);
+            Store.update(s => { s.lifestyle.trips[activeTripIdx]?.bookings?.splice(idx, 1); });
+            app.toast("Booking dihapus");
+            app.render(true);
+          });
+        });
+
+        el.querySelectorAll("[data-pack-idx]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.dataset.packIdx);
+            Store.update(s => {
+              const t = s.lifestyle.trips[activeTripIdx];
+              if (t?.packing?.[idx]) t.packing[idx].done = !t.packing[idx].done;
+            });
+            app.render(true);
+          });
+        });
+        el.querySelectorAll("[data-pack-edit]").forEach(inp => {
+          inp.addEventListener("input", () => {
+            const idx = Number(inp.dataset.packEdit);
+            Store.update(s => {
+              const t = s.lifestyle.trips[activeTripIdx];
+              if (t?.packing?.[idx]) t.packing[idx].text = inp.value;
+            });
+          });
+        });
+        el.querySelectorAll("[data-pack-del]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.dataset.packDel);
+            Store.update(s => { s.lifestyle.trips[activeTripIdx]?.packing?.splice(idx, 1); });
+            app.render(true);
+          });
+        });
+        el.querySelector("#pack-quick-form")?.addEventListener("submit", e => {
+          e.preventDefault();
+          const inp = el.querySelector("#pack-quick-inp");
+          const val = inp?.value.trim();
+          if (!val) return;
+          Store.update(s => {
+            const t = s.lifestyle.trips[activeTripIdx];
+            if (t) {
+              t.packing = Array.isArray(t.packing) ? t.packing : [];
+              t.packing.push({ text: val, done: false });
+            }
+          });
+          app.toast("🧳 Barang ditambahkan ke packing list!");
+          app.render(true);
         });
 
         // Books
@@ -1841,7 +2088,96 @@ window.Notesy.Screens = window.Notesy.Screens || {};
           });
         });
 
-        // Home & Meal
+        // Home & Meal — Full Add / Edit / Delete for Rooms, Meal Plan & Inline Grocery
+        const openRoomModal = (existing = null) => {
+          const quickRoomEmojis = ["🛏️", "💻", "🧺", "🍳", "🚿", "🛋️", "📚", "🪴"];
+          app.openModal(`
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+              <h3 style="font-size:18px;font-weight:800;">${existing ? "Edit Area Rumah" : "Tambah Area Rumah"}</h3>
+              <button type="button" class="icon-btn" id="rm-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+            </div>
+            <form id="rm-form">
+              <div class="field-group">
+                <label class="field-label">Pilih Emot atau Ketik Bebas</label>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+                  ${quickRoomEmojis.map(em => `<button type="button" class="pill-btn" data-pick-rem="${em}" style="font-size:18px;padding:5px 9px;">${em}</button>`).join("")}
+                </div>
+                <div class="field-input-wrap"><input id="rm-emoji" value="${esc(existing?.emoji || "🛏️")}" required /></div>
+              </div>
+              <div class="field-group"><label class="field-label">Nama Area / Ruangan</label><div class="field-input-wrap"><input id="rm-name" value="${esc(existing?.name || "")}" placeholder="Contoh: Kamar Tidur, Meja Belajar, Lemari..." required /></div></div>
+              <button type="submit" class="btn-primary">${existing ? "Simpan Perubahan" : "Tambah Area"}</button>
+            </form>
+          `, (mEl) => {
+            mEl.querySelector("#rm-close")?.addEventListener("click", () => app.closeModal());
+            const emInp = mEl.querySelector("#rm-emoji");
+            mEl.querySelectorAll("[data-pick-rem]").forEach(b => {
+              b.addEventListener("click", () => { emInp.value = b.dataset.pickRem; });
+            });
+            mEl.querySelector("#rm-form").addEventListener("submit", e => {
+              e.preventDefault();
+              const emoji = emInp.value.trim() || "🏠";
+              const name = mEl.querySelector("#rm-name").value.trim();
+              if (!name) return;
+              Store.update(s => {
+                if (existing) {
+                  const target = s.lifestyle.homeRooms.find(x => x.id === existing.id);
+                  if (target) { target.emoji = emoji; target.name = name; }
+                } else {
+                  s.lifestyle.homeRooms.push({ id: "rm" + Date.now(), emoji, name, clean: false, lastCleaned: "Baru ditambah" });
+                }
+              });
+              app.closeModal();
+              app.toast(existing ? "🏠 Area diperbarui!" : "🏠 Area baru ditambahkan!");
+              app.render(true);
+            });
+          });
+        };
+
+        const openMealModal = (editIdx = null) => {
+          const existing = editIdx !== null ? Store.get().lifestyle.mealPlan[editIdx] : null;
+          app.openModal(`
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+              <h3 style="font-size:18px;font-weight:800;">${existing ? "Edit Jadwal Makan" : "Tambah Jadwal Makan"}</h3>
+              <button type="button" class="icon-btn" id="mp-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+            </div>
+            <form id="mp-form">
+              <div class="field-group"><label class="field-label">Hari / Waktu</label><div class="field-input-wrap"><input id="mp-day" value="${esc(existing?.day || "")}" placeholder="Contoh: Senin, Selasa, atau Sarapan" required /></div></div>
+              <div class="field-group"><label class="field-label">Menu Makanan</label><div class="field-input-wrap"><input id="mp-meal" value="${esc(existing?.meal || "")}" placeholder="Contoh: Telur & roti · Nasi ayam sayur · Buah" required /></div></div>
+              <button type="submit" class="btn-primary">${existing ? "Simpan Menu" : "Tambah ke Jadwal"}</button>
+            </form>
+          `, (mEl) => {
+            mEl.querySelector("#mp-close")?.addEventListener("click", () => app.closeModal());
+            mEl.querySelector("#mp-form").addEventListener("submit", e => {
+              e.preventDefault();
+              const day = mEl.querySelector("#mp-day").value.trim();
+              const meal = mEl.querySelector("#mp-meal").value.trim();
+              if (!day || !meal) return;
+              Store.update(s => {
+                if (existing && s.lifestyle.mealPlan[editIdx]) s.lifestyle.mealPlan[editIdx] = { day, meal };
+                else s.lifestyle.mealPlan.push({ day, meal });
+              });
+              app.closeModal();
+              app.toast(existing ? "🍱 Menu diperbarui!" : "🍱 Menu ditambahkan!");
+              app.render(true);
+            });
+          });
+        };
+
+        el.querySelector("#lf-add-room")?.addEventListener("click", () => openRoomModal(null));
+        el.querySelector("#home-add-room-btn")?.addEventListener("click", () => openRoomModal(null));
+        el.querySelectorAll("[data-room-edit]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const r = Store.get().lifestyle.homeRooms.find(x => x.id === btn.dataset.roomEdit);
+            if (r) openRoomModal(r);
+          });
+        });
+        el.querySelectorAll("[data-room-del]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            Store.update(s => { s.lifestyle.homeRooms = s.lifestyle.homeRooms.filter(x => x.id !== btn.dataset.roomDel); });
+            app.toast("Area dihapus");
+            app.render(true);
+          });
+        });
         el.querySelectorAll("[data-room-clean]").forEach(btn => {
           btn.addEventListener("click", () => {
             Store.update(s => {
@@ -1851,62 +2187,55 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                 r.lastCleaned = r.clean ? "Baru saja" : "Perlu cek";
               }
             });
-            app.toast("✨ Status ruangan diperbarui!");
+            app.toast("✨ Status area diperbarui!");
             app.render(true);
           });
         });
 
-        el.querySelector("#meal-add-btn")?.addEventListener("click", () => {
-          app.openModal(`
-            <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Tambah Meal Plan</h3>
-            <form id="mp-form">
-              <div class="field-group"><label class="field-label">Hari</label><div class="field-input-wrap"><input id="mp-day" placeholder="e.g. Kamis" required /></div></div>
-              <div class="field-group"><label class="field-label">Menu (Pagi · Siang · Malam)</label><div class="field-input-wrap"><input id="mp-meal" placeholder="e.g. Roti alpukat · Nasi ikan · Sup sayur" required /></div></div>
-              <button type="submit" class="btn-primary">Simpan Meal Plan</button>
-            </form>
-          `, (mEl) => {
-            mEl.querySelector("#mp-form").addEventListener("submit", e => {
-              e.preventDefault();
-              Store.update(s => {
-                s.lifestyle.mealPlan.push({
-                  day: mEl.querySelector("#mp-day").value.trim(),
-                  meal: mEl.querySelector("#mp-meal").value.trim()
-                });
-              });
-              app.closeModal();
-              app.toast("🍱 Meal plan ditambahkan!");
-              app.render(true);
-            });
+        el.querySelector("#meal-add-btn")?.addEventListener("click", () => openMealModal(null));
+        el.querySelectorAll("[data-meal-edit]").forEach(btn => {
+          btn.addEventListener("click", () => openMealModal(Number(btn.dataset.mealEdit)));
+        });
+        el.querySelectorAll("[data-meal-del]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.dataset.mealDel);
+            Store.update(s => { s.lifestyle.mealPlan.splice(idx, 1); });
+            app.toast("Menu dihapus");
+            app.render(true);
           });
         });
 
-        el.querySelectorAll("[data-grc-id]").forEach(row => {
-          row.addEventListener("click", () => {
+        el.querySelectorAll("[data-grc-id]").forEach(btn => {
+          btn.addEventListener("click", () => {
             Store.update(s => {
-              const g = s.lifestyle.grocery.find(x => x.id === row.dataset.grcId);
+              const g = s.lifestyle.grocery.find(x => x.id === btn.dataset.grcId);
               if (g) g.done = !g.done;
             });
             app.render(true);
           });
         });
-
-        el.querySelector("#grc-add-btn")?.addEventListener("click", () => {
-          app.openModal(`
-            <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Tambah Grocery</h3>
-            <form id="grc-form">
-              <div class="field-group"><div class="field-input-wrap"><input id="grc-inp" placeholder="e.g. Susu oat & roti gandum" required /></div></div>
-              <button type="submit" class="btn-primary">Tambahkan</button>
-            </form>
-          `, (mEl) => {
-            mEl.querySelector("#grc-form").addEventListener("submit", e => {
-              e.preventDefault();
-              const val = mEl.querySelector("#grc-inp").value.trim();
-              if (!val) return;
-              Store.update(s => { s.lifestyle.grocery.push({ id: "grc" + Date.now(), text: val, done: false }); });
-              app.closeModal();
-              app.render(true);
+        el.querySelectorAll("[data-grc-edit]").forEach(inp => {
+          inp.addEventListener("input", () => {
+            Store.update(s => {
+              const g = s.lifestyle.grocery.find(x => x.id === inp.dataset.grcEdit);
+              if (g) g.text = inp.value;
             });
           });
+        });
+        el.querySelectorAll("[data-grc-del]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            Store.update(s => { s.lifestyle.grocery = s.lifestyle.grocery.filter(x => x.id !== btn.dataset.grcDel); });
+            app.render(true);
+          });
+        });
+        el.querySelector("#grc-quick-form")?.addEventListener("submit", e => {
+          e.preventDefault();
+          const inp = el.querySelector("#grc-quick-inp");
+          const val = inp?.value.trim();
+          if (!val) return;
+          Store.update(s => { s.lifestyle.grocery.push({ id: "grc" + Date.now(), text: val, done: false }); });
+          app.toast("🛒 Item belanja ditambahkan!");
+          app.render(true);
         });
 
         // Focus Garden: Smooth Blooming Simulation + Play Animation (Benih -> Tunas -> Daun -> Kuncup -> Mekar!)

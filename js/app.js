@@ -129,37 +129,40 @@
       ? window.Notesy.Themes.getLevelInfo(state.lightPoints || 1240)
       : { name: "Glow", points: 1240, pct: 48 };
 
-    const timeViews = [
+    const dailyPlannerViews = [
       { id: "home", label: "Today", icon: "sun", badge: pendingTasks > 0 ? pendingTasks : "" },
       { id: "week", label: "Week", icon: "calendar" },
       { id: "month", label: "Month", icon: "calendar" },
       { id: "year", label: "Year", icon: "layers" },
+      { id: "schedule", label: "Schedule & Focus", icon: "clock" },
       { id: "notebook", label: "Agenda Notebook", icon: "book" },
-      { id: "schedule", label: "Schedule & Focus", icon: "clock" }
+      { id: "checkin", label: "Reminders & Check-in", icon: "bell", badge: activeDl > 0 ? activeDl : "" }
     ];
 
-    const growthViews = [
-      { id: "goals", label: "Goals & Roadmap", icon: "target" },
+    const habitSelfCareViews = [
+      { id: "habits", label: "Habit Tracker", icon: "sparkle" },
+      { id: "journaling", label: "Journaling", icon: "book" },
+      { id: "lifestyle", subTab: "selfcare", label: "Self-Care & Body", icon: "heart" },
+      { id: "lifestyle", subTab: "garden", label: "Focus Garden", icon: "leaf" }
+    ];
+
+    const studyGoalsViews = [
       { id: "study", label: "Student Hub", icon: "gradCap", badge: `${state.study.examDaysLeft}d` },
       { id: "career", label: "Academic & Career", icon: "briefcase" },
-      { id: "vision", label: "Vision board", icon: "image" },
-      { id: "review", subTab: "letters", label: "Letters", icon: "mail" },
+      { id: "goals", label: "Goals & Roadmap", icon: "target" },
+      { id: "editor", label: "Notes", icon: "file", badge: state.notes.length },
+      { id: "vision", label: "Vision Board", icon: "image" },
       { id: "review", subTab: "review", label: "Review", icon: "feather" },
-      { id: "editor", label: "Notes", icon: "file", badge: state.notes.length }
+      { id: "review", subTab: "letters", label: "Letters", icon: "mail" }
     ];
 
-    const lifeViews = [
-      { id: "checkin", label: "Reminders & Check-in", icon: "bell", badge: activeDl > 0 ? activeDl : "" },
+    const financeLifeViews = [
       { id: "finance", label: "Finance", icon: "wallet" },
       { id: "wishlist", subTab: "budget", label: "Budget & Jars", icon: "sliders" },
       { id: "wishlist", subTab: "wishlist", label: "Wishlist", icon: "gift" },
-      { id: "journaling", label: "Journaling", icon: "book" },
-      { id: "lifestyle", subTab: "selfcare", label: "Self-care & Body", icon: "heart" },
       { id: "lifestyle", subTab: "home", label: "Home & Meal", icon: "home" },
       { id: "lifestyle", subTab: "books", label: "Books", icon: "book" },
-      { id: "lifestyle", subTab: "travel", label: "Travel", icon: "plane" },
-      { id: "lifestyle", subTab: "garden", label: "Focus Garden", icon: "leaf" },
-      { id: "search", label: "Explore", icon: "search" }
+      { id: "lifestyle", subTab: "travel", label: "Travel", icon: "plane" }
     ];
 
     const isItemActive = (it) => {
@@ -190,18 +193,27 @@
         <button type="button" class="sb-close-btn" id="sb-close-drawer" aria-label="Close Menu">${Icons.get("close", 16)}</button>
       </div>
 
-      <nav class="sb-nav">${renderNavList(timeViews)}</nav>
-
-      <div class="sb-divider"></div>
-      <nav class="sb-nav">${renderNavList(growthViews)}</nav>
-
-      <div class="sb-divider"></div>
-      <nav class="sb-nav">${renderNavList(lifeViews)}</nav>
-
-      <!-- Highlighted Habit Tracker CTA (Photo 1 Signature!) -->
-      <button class="sb-habit-cta ${activeTab === "habits" ? "active" : ""}" data-sb-nav="habits">
-        ${Icons.get("sparkle", 15)} Habit Tracker
+      <!-- Explore placed right at the top for quick discovery -->
+      <button type="button" class="sb-explore-top ${activeTab === "search" ? "active" : ""}" data-sb-nav="search">
+        ${Icons.get("search", 15, 2.2)}
+        <span>Explore</span>
+        <span class="sb-explore-hint">Cari fitur</span>
       </button>
+
+      <div class="sb-section-label">Daily Planner</div>
+      <nav class="sb-nav">${renderNavList(dailyPlannerViews)}</nav>
+
+      <div class="sb-divider"></div>
+      <div class="sb-section-label">Habit & Self-Care</div>
+      <nav class="sb-nav">${renderNavList(habitSelfCareViews)}</nav>
+
+      <div class="sb-divider"></div>
+      <div class="sb-section-label">Study & Goals</div>
+      <nav class="sb-nav">${renderNavList(studyGoalsViews)}</nav>
+
+      <div class="sb-divider"></div>
+      <div class="sb-section-label">Finance & Life</div>
+      <nav class="sb-nav">${renderNavList(financeLifeViews)}</nav>
 
       <div class="sb-footer">
         <!-- Your Level XP Card (Photo 1 Signature!) -->
