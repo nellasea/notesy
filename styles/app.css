@@ -4427,5 +4427,226 @@ body.mobile-preview .workspace-grid-4 { grid-template-columns: repeat(2, 1fr); }
   border-color: rgba(253, 164, 175, 0.55);
 }
 
+/* ================= MODAL GRID OVERFLOW FIX & CLEAN DROPDOWNS ================= */
+.modal-sheet .field-group,
+.modal-sheet .field-input-wrap,
+.modal-sheet .field-input-wrap input,
+.modal-sheet .field-input-wrap select {
+  min-width: 0;
+  max-width: 100%;
+}
+.modal-sheet .field-input-wrap { width: 100%; }
+.modal-sheet select option {
+  background: var(--bg-card-solid);
+  color: var(--text-primary);
+}
+.status-select {
+  appearance: auto;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card-solid);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  max-width: 100%;
+}
+.status-select:focus { border-color: var(--rose-500); }
+.status-select option {
+  background: var(--bg-card-solid);
+  color: var(--text-primary);
+}
+
+/* ================= SIMPLIFIED & INTERACTIVE NOTES UI ================= */
+.notes-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.notes-search-box {
+  flex: 1;
+  min-width: 190px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+.notes-search-box input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+.note-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px dashed var(--border-subtle);
+}
+.note-pin-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--amber-100);
+  color: var(--amber-500);
+}
+.note-list-card.active {
+  border-color: var(--rose-500);
+  box-shadow: 0 0 0 2px rgba(218, 108, 129, 0.28);
+}
+
+/* ================= JOURNALING MOOD + CUSTOM EMOJI ================= */
+.mood-btn {
+  position: relative;
+}
+.mood-emoji {
+  font-size: 26px !important;
+  line-height: 1.1;
+}
+.mood-del-x {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+.mood-del-x:hover { color: #ef4444; }
+.mood-add-btn {
+  border-style: dashed !important;
+  border-color: var(--border-strong) !important;
+  background: transparent !important;
+}
+
+/* ================= SELF-CARE READABILITY & LARGER EMOJIS ================= */
+.meal-pill-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  transition: transform 0.16s, border-color 0.16s;
+}
+.meal-pill-btn:hover { transform: translateY(-1px); border-color: var(--rose-400); }
+.meal-pill-btn .sc-em { font-size: 24px; line-height: 1; }
+.yoga-emoji {
+  font-size: 46px !important;
+  width: 72px !important;
+  height: 72px !important;
+}
+
+/* ================= ANIMATED BLOOMING FLOWER GARDEN ================= */
+.flower-garden-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+@media (max-width: 760px) {
+  .flower-garden-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 460px) {
+  .flower-garden-grid { grid-template-columns: 1fr; }
+}
+.flower-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 14px 12px;
+  border-radius: 18px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  transition: transform 0.25s var(--ease-spring), border-color 0.25s, box-shadow 0.25s;
+}
+.flower-card.stage-bloom {
+  border-color: var(--rose-400);
+  box-shadow: 0 10px 26px rgba(181, 31, 53, 0.14);
+}
+.flower-stage-box {
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.flower-svg {
+  width: 92px;
+  height: 92px;
+  overflow: visible;
+}
+.flower-sway {
+  transform-origin: 50px 82px;
+  animation: flowerSway 3.6s ease-in-out infinite;
+}
+.flower-petals {
+  transform-origin: 50px 34px;
+  animation: petalBloom 0.7s var(--ease-bounce) both;
+}
+.flower-sparkle {
+  animation: sparkleTwinkle 2.2s ease-in-out infinite;
+}
+@keyframes flowerSway {
+  0%, 100% { transform: rotate(-2.4deg); }
+  50% { transform: rotate(2.4deg); }
+}
+@keyframes petalBloom {
+  0% { transform: scale(0.25) rotate(-18deg); opacity: 0.2; }
+  70% { transform: scale(1.08) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes sparkleTwinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+.flower-domain-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--rose-100);
+  color: var(--rose-600);
+}
+[data-theme="dark"] .flower-domain-tag { color: var(--rose-300); }
+.flower-stage-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--emerald-600);
+}
+.flower-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
 
 

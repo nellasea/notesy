@@ -1260,16 +1260,51 @@ window.Notesy.Screens.habits = () => {
 /* 4. JOURNALING */
 window.Notesy.Screens.journaling = () => {
   const { Icons, Store } = window.Notesy;
-  const j = Store.get().journal;
-  const moods = [
-    { name: "Happy", emoji: "☀️" },
-    { name: "Calm", emoji: "🌷" },
-    { name: "Focused", emoji: "✨" },
-    { name: "Tired", emoji: "🌙" }
+  const state = Store.get();
+  const j = state.journal;
+  const esc = (str) => String(str ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
+
+  const defaultMoods = [
+    { name: "Happy", emoji: "☀️", builtIn: true },
+    { name: "Calm", emoji: "🌷", builtIn: true },
+    { name: "Focused", emoji: "✨", builtIn: true },
+    { name: "Tired", emoji: "🌙", builtIn: true }
   ];
-  const entryText = j.entries[j.selectedDate] || "";
-  const calDates = [26, 27, 28, 29, 30, 31, 1];
-  const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const customMoods = Array.isArray(j.customMoods) ? j.customMoods : [];
+  const moods = [...defaultMoods, ...customMoods];
+
+  const now = new Date();
+  const viewYear = Number.isInteger(j.viewYear) ? j.viewYear : now.getFullYear();
+  const viewMonth = Number.isInteger(j.viewMonth) ? j.viewMonth : now.getMonth(); // 0..11
+  const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  const weekDays = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+
+  const pad2 = n => String(n).padStart(2, "0");
+  const todayISO = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  const selectedKey = typeof j.selectedDateKey === "string" && j.selectedDateKey
+    ? j.selectedDateKey
+    : todayISO;
+
+  // Read entry using ISO key, falling back to legacy numeric day if needed
+  const selDayNum = Number(selectedKey.slice(8, 10));
+  const entryText = (j.entries && (j.entries[selectedKey] ?? (selectedKey === todayISO ? j.entries[j.selectedDate] : undefined))) || "";
+
+  // Build real month calendar grid
+  const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const calCells = [];
+  for (let i = 0; i < firstDow; i++) calCells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${viewYear}-${pad2(viewMonth + 1)}-${pad2(d)}`;
+    calCells.push({ d, iso });
+  }
+
+  const selParts = selectedKey.split("-");
+  const selLabel = selParts.length === 3
+    ? `${Number(selParts[2])} ${monthNames[Number(selParts[1]) - 1] || ""} ${selParts[0]}`
+    : `${selDayNum} ${monthNames[viewMonth]}`;
+
+  const gratefulList = Array.isArray(j.grateful) ? j.grateful : [];
 
   return {
     activeTab: "journaling",
@@ -1279,60 +1314,96 @@ window.Notesy.Screens.journaling = () => {
           <button class="icon-btn" id="jr-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
           <div class="sub-header-titles">
             <h1>Journaling</h1>
-            <p>July ${j.selectedDate} • Mood check-in & auto-saved reflection</p>
+            <p>${esc(selLabel)} • Mood check-in, rasa syukur & refleksi harian</p>
           </div>
-          <button class="icon-btn accent" id="jr-add-grat" aria-label="Add Gratitude">${Icons.get("plus", 19, 2.3)}</button>
+          <button class="pill-btn brand" id="jr-add-grat" aria-label="Tambah Syukur">${Icons.get("plus", 14, 2.3)} Syukur</button>
         </div>
 
-        <div class="section-row" style="margin-top:0;"><h2>How do you feel today?</h2></div>
+        <div class="section-row" style="margin-top:0;">
+          <h2>How do you feel today?</h2>
+          <span style="font-size:11.5px;color:var(--text-muted);">Pilih atau tambah emot sendiri</span>
+        </div>
         <div class="mood-grid">
-          ${moods.map(m => `
-            <button class="mood-btn ${j.mood === m.name ? "active" : ""}" data-mood="${m.name}">
-              <span class="mood-emoji">${m.emoji}</span>
-              ${m.name}
-            </button>
-          `).join("")}
+          ${moods.map((m, idx) => {
+            const customIdx = m.builtIn ? -1 : idx - defaultMoods.length;
+            return `
+              <div style="position:relative;">
+                <button type="button" class="mood-btn ${j.mood === m.name ? "active" : ""}" data-mood="${esc(m.name)}" style="width:100%;">
+                  <span class="mood-emoji">${esc(m.emoji)}</span>
+                  <span>${esc(m.name)}</span>
+                </button>
+                ${customIdx >= 0 ? `<button type="button" class="mood-del-x" data-mood-del="${customIdx}" aria-label="Hapus mood ${esc(m.name)}">×</button>` : ""}
+              </div>
+            `;
+          }).join("")}
+          <button type="button" class="mood-btn mood-add-btn" id="jr-add-mood">
+            <span class="mood-emoji">➕</span>
+            <span>Tambah Mood</span>
+          </button>
         </div>
 
         <div class="bento-2col">
           <div>
+            <!-- Editable & Addable Grateful For -->
             <div class="card" style="margin-bottom:14px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <strong style="font-size:14px;color:var(--rose-500);">Grateful For</strong>
-                <span style="font-size:11px;color:var(--text-muted);">${j.grateful.length} moments</span>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
+                <div>
+                  <strong style="font-size:15px;color:var(--rose-500);display:block;">Grateful For</strong>
+                  <span style="font-size:11.5px;color:var(--text-muted);">Ketuk teks untuk langsung edit, atau tambah di bawah</span>
+                </div>
+                <span class="ws-tag" style="margin:0;">${gratefulList.length} hal</span>
               </div>
-              <div style="display:flex;flex-direction:column;gap:7px;">
-                ${j.grateful.map((g, i) => `
-                  <div style="font-size:13px;line-height:1.5;display:flex;gap:8px;">
-                    <span style="color:var(--rose-500);font-weight:800;">${i + 1}.</span>
-                    <span>${g}</span>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+                ${gratefulList.length ? gratefulList.map((g, i) => `
+                  <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:var(--bg-surface-soft);border:1px solid var(--border-subtle);">
+                    <span style="color:var(--rose-500);font-weight:800;font-size:13px;min-width:18px;">${i + 1}.</span>
+                    <input type="text" class="inline-edit-input" data-grat-edit="${i}" value="${esc(g)}" style="font-size:13px;line-height:1.4;" />
+                    <button type="button" class="mini-act-btn danger" data-grat-del="${i}" aria-label="Hapus syukur">×</button>
                   </div>
-                `).join("")}
+                `).join("") : `
+                  <p style="font-size:12.5px;color:var(--text-muted);padding:4px 0;">Belum ada catatan syukur. Tulis 1 hal kecil yang bikin kamu senang hari ini!</p>
+                `}
               </div>
+              <form id="grat-inline-form" style="display:flex;gap:8px;">
+                <input id="grat-inline-inp" class="mini-input" style="flex:1;" placeholder="+ Tambah hal yang disyukuri hari ini..." />
+                <button type="submit" class="pill-btn brand" style="padding:7px 14px;font-size:11.5px;">Tambah</button>
+              </form>
             </div>
 
+            <!-- Auto-saved Daily Reflection -->
             <div class="card">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <strong style="font-size:14px;">Daily Reflection — July ${j.selectedDate}</strong>
-                <span id="jr-saved" style="font-size:11px;font-weight:700;color:var(--emerald-600);">Saved</span>
+                <strong style="font-size:14.5px;">Daily Reflection — ${esc(selLabel)}</strong>
+                <span id="jr-saved" style="font-size:12px;font-weight:700;color:var(--emerald-600);">✓ Tersimpan</span>
               </div>
-              <textarea class="journal-textarea" id="jr-text" placeholder="Write your thoughts freely...">${entryText}</textarea>
+              <textarea class="journal-textarea" id="jr-text" placeholder="Ceritakan harimu dengan bebas di sini...">${esc(entryText)}</textarea>
             </div>
           </div>
 
+          <!-- Real Interactive Month Calendar -->
           <div class="card" style="align-self:start;">
-            <strong style="font-size:14px;display:block;margin-bottom:12px;">Calendar — July</strong>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;">
+              <button type="button" class="icon-btn" id="jr-prev-mo" style="width:32px;height:32px;" aria-label="Bulan sebelumnya">‹</button>
+              <strong style="font-size:14.5px;">${monthNames[viewMonth]} ${viewYear}</strong>
+              <button type="button" class="icon-btn" id="jr-next-mo" style="width:32px;height:32px;" aria-label="Bulan berikutnya">›</button>
+            </div>
             <div class="cal-grid">
               ${weekDays.map(w => `<div class="cal-head">${w}</div>`).join("")}
-              ${calDates.map(d => {
-                const isNextMonth = d === 1;
-                const hasEntry = Boolean(j.entries[d]);
+              ${calCells.map(cell => {
+                if (!cell) return `<div class="cal-day muted" style="pointer-events:none;opacity:0;"></div>`;
+                const hasEntry = Boolean(j.entries && j.entries[cell.iso]);
+                const isSelected = selectedKey === cell.iso;
+                const isToday = todayISO === cell.iso;
                 return `
-                  <button class="cal-day ${isNextMonth ? "muted" : ""} ${hasEntry ? "has-entry" : ""} ${j.selectedDate === d ? "selected" : ""}" data-cdate="${d}">
-                    ${d}
+                  <button type="button" class="cal-day ${hasEntry ? "has-entry" : ""} ${isSelected ? "selected" : ""}" data-ciso="${cell.iso}" style="${isToday && !isSelected ? "border:1.5px solid var(--rose-500);" : ""}">
+                    ${cell.d}
                   </button>
                 `;
               }).join("")}
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);font-size:11.5px;color:var(--text-secondary);">
+              <span>Titik berwarna = ada refleksi</span>
+              <button type="button" class="mini-act-btn" id="jr-go-today">Hari Ini</button>
             </div>
           </div>
         </div>
@@ -1340,48 +1411,165 @@ window.Notesy.Screens.journaling = () => {
     `,
     bind(el, app) {
       el.querySelector("#jr-back").addEventListener("click", () => app.navigate("home"));
-      el.querySelectorAll(".mood-btn").forEach(btn => {
+
+      el.querySelectorAll("[data-mood]").forEach(btn => {
         btn.addEventListener("click", () => {
           Store.update(s => { s.journal.mood = btn.dataset.mood; });
-          app.toast(`Mood set to ${btn.dataset.mood}`);
+          app.toast(`Mood hari ini: ${btn.dataset.mood}`);
           app.render(true);
         });
       });
-      el.querySelectorAll("[data-cdate]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const d = Number(btn.dataset.cdate);
-          if (d === 1) return;
-          Store.update(s => { s.journal.selectedDate = d; });
+
+      el.querySelectorAll("[data-mood-del]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const idx = Number(btn.dataset.moodDel);
+          Store.update(s => {
+            if (Array.isArray(s.journal.customMoods)) s.journal.customMoods.splice(idx, 1);
+          });
+          app.toast("Mood kustom dihapus");
           app.render(true);
         });
       });
-      const ta = el.querySelector("#jr-text");
-      const badge = el.querySelector("#jr-saved");
-      ta.addEventListener("input", () => {
-        badge.textContent = "Saving...";
-        Store.update(s => { s.journal.entries[s.journal.selectedDate] = ta.value; });
-        setTimeout(() => { badge.textContent = "Saved"; }, 220);
-      });
-      el.querySelector("#jr-add-grat").addEventListener("click", () => {
+
+      el.querySelector("#jr-add-mood")?.addEventListener("click", () => {
+        const quickEmojis = ["🥰", "😌", "🥳", "🥹", "😴", "🔥", "💪", "🌧️", "🫶", "☕", "🎧", "🌸"];
         app.openModal(`
-          <h3 style="font-size:17px;font-weight:800;margin-bottom:12px;">Add Gratitude Moment</h3>
-          <form id="grat-form">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <h3 style="font-size:18px;font-weight:800;">Tambah Mood & Emot Sendiri</h3>
+            <button type="button" class="icon-btn" id="md-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+          </div>
+          <form id="md-form">
             <div class="field-group">
-              <div class="field-input-wrap"><input id="grat-inp" placeholder="What made you smile today?" required /></div>
+              <label class="field-label">Pilih Cepat atau Ketik Emot Bebas</label>
+              <div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px;">
+                ${quickEmojis.map(em => `<button type="button" class="pill-btn" data-pick-em="${em}" style="font-size:18px;padding:6px 10px;">${em}</button>`).join("")}
+              </div>
+              <div class="field-input-wrap"><input id="md-emoji" value="🥰" placeholder="Ketik/paste emoji apapun..." required /></div>
             </div>
-            <button type="submit" class="btn-primary">Add Moment</button>
+            <div class="field-group">
+              <label class="field-label">Nama Perasaan / Mood</label>
+              <div class="field-input-wrap"><input id="md-name" placeholder="Contoh: Bersyukur, Semangat, Santai..." required /></div>
+            </div>
+            <button type="submit" class="btn-primary">Simpan Mood Baru</button>
           </form>
         `, (mEl) => {
-          mEl.querySelector("#grat-form").addEventListener("submit", (e) => {
+          mEl.querySelector("#md-close")?.addEventListener("click", () => app.closeModal());
+          const emInp = mEl.querySelector("#md-emoji");
+          mEl.querySelectorAll("[data-pick-em]").forEach(b => {
+            b.addEventListener("click", () => { emInp.value = b.dataset.pickEm; });
+          });
+          mEl.querySelector("#md-form").addEventListener("submit", (e) => {
             e.preventDefault();
-            const val = mEl.querySelector("#grat-inp").value.trim();
-            if (!val) return;
-            Store.update(s => { s.journal.grateful.push(val); });
+            const emoji = emInp.value.trim() || "✨";
+            const name = mEl.querySelector("#md-name").value.trim();
+            if (!name) return;
+            Store.update(s => {
+              s.journal.customMoods = Array.isArray(s.journal.customMoods) ? s.journal.customMoods : [];
+              s.journal.customMoods.push({ name, emoji });
+              s.journal.mood = name;
+            });
             app.closeModal();
-            app.toast("Gratitude saved!");
+            app.toast(`${emoji} Mood "${name}" ditambahkan!`);
             app.render(true);
           });
         });
+      });
+
+      // Grateful For inline edit, delete & quick add
+      el.querySelectorAll("[data-grat-edit]").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const idx = Number(inp.dataset.gratEdit);
+          Store.update(s => {
+            if (Array.isArray(s.journal.grateful) && s.journal.grateful[idx] !== undefined) {
+              s.journal.grateful[idx] = inp.value;
+            }
+          });
+        });
+      });
+
+      el.querySelectorAll("[data-grat-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.gratDel);
+          Store.update(s => {
+            if (Array.isArray(s.journal.grateful)) s.journal.grateful.splice(idx, 1);
+          });
+          app.toast("Item dihapus");
+          app.render(true);
+        });
+      });
+
+      el.querySelector("#grat-inline-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const inp = el.querySelector("#grat-inline-inp");
+        const val = inp?.value.trim();
+        if (!val) return;
+        Store.update(s => {
+          s.journal.grateful = Array.isArray(s.journal.grateful) ? s.journal.grateful : [];
+          s.journal.grateful.push(val);
+        });
+        app.toast("Rasa syukur tersimpan!");
+        app.render(true);
+      });
+
+      el.querySelector("#jr-add-grat")?.addEventListener("click", () => {
+        const inp = el.querySelector("#grat-inline-inp");
+        if (inp) {
+          inp.scrollIntoView({ behavior: "smooth", block: "center" });
+          inp.focus();
+        }
+      });
+
+      // Calendar navigation & day selection
+      el.querySelector("#jr-prev-mo")?.addEventListener("click", () => {
+        Store.update(s => {
+          let m = Number.isInteger(s.journal.viewMonth) ? s.journal.viewMonth : now.getMonth();
+          let y = Number.isInteger(s.journal.viewYear) ? s.journal.viewYear : now.getFullYear();
+          m -= 1;
+          if (m < 0) { m = 11; y -= 1; }
+          s.journal.viewMonth = m;
+          s.journal.viewYear = y;
+        });
+        app.render(true);
+      });
+
+      el.querySelector("#jr-next-mo")?.addEventListener("click", () => {
+        Store.update(s => {
+          let m = Number.isInteger(s.journal.viewMonth) ? s.journal.viewMonth : now.getMonth();
+          let y = Number.isInteger(s.journal.viewYear) ? s.journal.viewYear : now.getFullYear();
+          m += 1;
+          if (m > 11) { m = 0; y += 1; }
+          s.journal.viewMonth = m;
+          s.journal.viewYear = y;
+        });
+        app.render(true);
+      });
+
+      el.querySelector("#jr-go-today")?.addEventListener("click", () => {
+        Store.update(s => {
+          s.journal.viewYear = now.getFullYear();
+          s.journal.viewMonth = now.getMonth();
+          s.journal.selectedDateKey = todayISO;
+        });
+        app.render(true);
+      });
+
+      el.querySelectorAll("[data-ciso]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          Store.update(s => { s.journal.selectedDateKey = btn.dataset.ciso; });
+          app.render(true);
+        });
+      });
+
+      const ta = el.querySelector("#jr-text");
+      const badge = el.querySelector("#jr-saved");
+      ta?.addEventListener("input", () => {
+        if (badge) badge.textContent = "Menyimpan...";
+        Store.update(s => {
+          s.journal.entries = s.journal.entries || {};
+          s.journal.entries[selectedKey] = ta.value;
+        });
+        setTimeout(() => { if (badge) badge.textContent = "✓ Tersimpan"; }, 220);
       });
     }
   };
@@ -1391,8 +1579,31 @@ window.Notesy.Screens.journaling = () => {
 window.Notesy.Screens.finance = () => {
   const { Icons, Store } = window.Notesy;
   const state = Store.get();
+  const isDark = state.theme === "dark";
   const fin = Store.getFinanceSummary();
   const tab = state.finance.tab || "overview";
+  const esc = (str) => String(str ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
+
+  // Harmonious, classy, non-garish palette tailored for Light & Dark Burgundy Velvet
+  const palette = isDark
+    ? {
+        income: "#9AE0C1",
+        expense: "#F0A8BA",
+        bars: ["#F0A8BA", "#F2C79B", "#C8C2EE", "#A5D4EA", "#A7DFC4", "#E6B2CD"],
+        banks: ["#C8C2EE", "#9AE0C1", "#F2C79B", "#F0A8BA"],
+        heroInc: "#B8F0D6",
+        heroExp: "#FAD2DE",
+        donutTrack: "rgba(255, 255, 255, 0.12)"
+      }
+    : {
+        income: "#2E7D5B",
+        expense: "#B84463",
+        bars: ["#B84463", "#C57A4A", "#6D5FA7", "#3D7A99", "#3B7E63", "#A45578"],
+        banks: ["#5B5096", "#2E7D5B", "#B84463", "#A8683E"],
+        heroInc: "#D3F7E4",
+        heroExp: "#FFE0EA",
+        donutTrack: "rgba(15, 23, 42, 0.08)"
+      };
 
   const expenses = state.finance.transactions.filter(t => t.type === "expense");
   const maxExp = Math.max(...expenses.map(e => e.amount), 1);
@@ -1409,9 +1620,9 @@ window.Notesy.Screens.finance = () => {
           <button class="icon-btn" id="fin-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
           <div class="sub-header-titles">
             <h1>Financial Records</h1>
-            <p>Live cashflow & monthly allocation</p>
+            <p>Arus kas, pengeluaran bulanan & alokasi tabungan</p>
           </div>
-          <button class="icon-btn accent" id="fin-add" aria-label="Add Transaction">${Icons.get("plus", 19, 2.3)}</button>
+          <button class="pill-btn brand" id="fin-add" aria-label="Tambah Transaksi">${Icons.get("plus", 14, 2.3)} Transaksi</button>
         </div>
 
         <div class="balance-hero">
@@ -1419,11 +1630,11 @@ window.Notesy.Screens.finance = () => {
           <h2>${Store.formatIDR(fin.balance)}</h2>
           <div class="io-grid">
             <div class="io-box">
-              <span style="color:#6ee7b7;">Income (${fin.incomePct}%)</span>
+              <span style="color:${palette.heroInc};font-weight:700;">Income (${fin.incomePct}%)</span>
               <strong>${Store.formatIDR(fin.income)}</strong>
             </div>
             <div class="io-box">
-              <span style="color:#fda4c4;">Expenses (${fin.expensePct}%)</span>
+              <span style="color:${palette.heroExp};font-weight:700;">Expenses (${fin.expensePct}%)</span>
               <strong>${Store.formatIDR(fin.expense)}</strong>
             </div>
           </div>
@@ -1431,62 +1642,85 @@ window.Notesy.Screens.finance = () => {
 
         <div class="seg-tabs">
           <button class="seg-tab ${tab === "overview" ? "active" : ""}" data-ftab="overview">Spending Breakdown</button>
-          <button class="seg-tab ${tab === "banks" ? "active" : ""}" data-ftab="banks">Bank Accounts</button>
+          <button class="seg-tab ${tab === "banks" ? "active" : ""}" data-ftab="banks">Bank & Transaksi</button>
         </div>
 
         ${tab === "overview" ? `
           <div class="card">
             <div class="donut-row">
               <svg width="88" height="88" viewBox="0 0 88 88" style="flex-shrink:0;">
-                <circle cx="44" cy="44" r="${r}" stroke="#10b981" stroke-width="11" fill="none"/>
-                <circle cx="44" cy="44" r="${r}" stroke="#e11d62" stroke-width="11" fill="none"
+                <circle cx="44" cy="44" r="${r}" stroke="${palette.income}" stroke-width="11" fill="none" opacity="0.88"/>
+                <circle cx="44" cy="44" r="${r}" stroke="${palette.expense}" stroke-width="11" fill="none"
                   stroke-dasharray="${expArc} ${circ}" transform="rotate(-90 44 44)" stroke-linecap="round"/>
                 <text x="44" y="48" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" fill="currentColor">${fin.incomePct}%</text>
               </svg>
               <div>
-                <strong style="font-size:15px;display:block;margin-bottom:4px;">Healthy Savings Ratio</strong>
-                <p style="font-size:12.5px;color:var(--text-secondary);line-height:1.5;">You've kept expenses at <strong>${fin.expensePct}%</strong> of total cashflow this month.</p>
+                <strong style="font-size:15px;display:block;margin-bottom:4px;">Rasio Tabungan Sehat</strong>
+                <p style="font-size:12.5px;color:var(--text-secondary);line-height:1.5;">
+                  Pengeluaran bulan ini <strong style="color:${palette.expense};">${fin.expensePct}%</strong> dan sisa tabungan <strong style="color:${palette.income};">${fin.incomePct}%</strong> dari total arus kas.
+                </p>
               </div>
             </div>
 
-            <div style="display:flex;flex-direction:column;gap:12px;">
-              ${expenses.map(ex => {
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              ${expenses.length ? expenses.map((ex, idx) => {
                 const pct = Math.min(100, Math.round((ex.amount / maxExp) * 100));
+                const tone = palette.bars[idx % palette.bars.length];
                 return `
                   <div>
-                    <div style="display:flex;justify-content:space-between;font-size:13px;">
-                      <strong style="font-weight:700;">${ex.title}</strong>
-                      <strong style="font-family:var(--font-mono);color:${ex.color};">${Store.formatIDR(ex.amount)}</strong>
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:13.5px;gap:8px;">
+                      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                        <span style="width:9px;height:9px;border-radius:50%;background:${tone};flex-shrink:0;"></span>
+                        <strong style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(ex.title)}</strong>
+                      </div>
+                      <strong style="font-family:var(--font-mono);color:${tone};flex-shrink:0;">${Store.formatIDR(ex.amount)}</strong>
                     </div>
-                    <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${ex.color};"></div></div>
+                    <div class="bar-track" style="height:8px;"><div class="bar-fill" style="width:${pct}%;background:${tone};"></div></div>
                   </div>
                 `;
-              }).join("")}
+              }).join("") : `
+                <p style="font-size:13px;color:var(--text-secondary);text-align:center;padding:10px 0;">Belum ada catatan pengeluaran. Klik "+ Transaksi" di atas!</p>
+              `}
             </div>
           </div>
         ` : `
           <div class="bank-grid">
-            ${state.finance.banks.map(b => `
-              <div class="bank-card">
-                <small style="color:${b.color};">${b.name}</small>
-                <strong>${b.pct}%</strong>
-                <span>${Store.formatIDR(fin.balance * (b.pct / 100))}</span>
-              </div>
-            `).join("")}
+            ${state.finance.banks.map((b, idx) => {
+              const bTone = palette.banks[idx % palette.banks.length];
+              return `
+                <div class="bank-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    <small style="color:${bTone};font-weight:800;font-size:12.5px;">${esc(b.name)}</small>
+                    <button type="button" class="mini-act-btn" data-bank-edit="${idx}">Edit</button>
+                  </div>
+                  <strong style="margin-top:4px;">${b.pct}%</strong>
+                  <span style="color:var(--text-secondary);font-size:12.5px;font-weight:600;">${Store.formatIDR(fin.balance * (b.pct / 100))}</span>
+                </div>
+              `;
+            }).join("")}
           </div>
           <div class="card">
-            <strong style="font-size:14px;display:block;margin-bottom:10px;">Recent Transactions</strong>
-            ${state.finance.transactions.map(tx => `
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border-subtle);">
-                <div>
-                  <strong style="font-size:13.5px;display:block;">${tx.title}</strong>
-                  <span style="font-size:11.5px;color:var(--text-muted);">${tx.category} • ${tx.date}</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <strong style="font-size:14.5px;">Riwayat Transaksi</strong>
+              <span style="font-size:11.5px;color:var(--text-muted);">${state.finance.transactions.length} catatan</span>
+            </div>
+            ${state.finance.transactions.length ? state.finance.transactions.map(tx => `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border-subtle);">
+                <div style="min-width:0;flex:1;">
+                  <strong style="font-size:13.5px;display:block;">${esc(tx.title)}</strong>
+                  <span style="font-size:11.5px;color:var(--text-muted);">${esc(tx.category)} • ${esc(tx.date)}</span>
                 </div>
-                <strong style="font-family:var(--font-mono);font-size:13px;color:${tx.type === "income" ? "var(--emerald-600)" : "var(--rose-500)"};">
-                  ${tx.type === "income" ? "+" : "-"}${Store.formatIDR(tx.amount)}
-                </strong>
+                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                  <strong style="font-family:var(--font-mono);font-size:13px;color:${tx.type === "income" ? palette.income : palette.expense};">
+                    ${tx.type === "income" ? "+" : "-"}${Store.formatIDR(tx.amount)}
+                  </strong>
+                  <button type="button" class="mini-act-btn" data-tx-edit="${tx.id}">Edit</button>
+                  <button type="button" class="mini-act-btn danger" data-tx-del="${tx.id}">×</button>
+                </div>
               </div>
-            `).join("")}
+            `).join("") : `
+              <p style="font-size:13px;color:var(--text-secondary);text-align:center;padding:12px 0;">Belum ada riwayat transaksi.</p>
+            `}
           </div>
         `}
       </div>
@@ -1499,50 +1733,114 @@ window.Notesy.Screens.finance = () => {
           app.render(true);
         });
       });
-      el.querySelector("#fin-add").addEventListener("click", () => {
+
+      const openTxModal = (existing = null) => {
         app.openModal(`
-          <h3 style="font-size:17px;font-weight:800;margin-bottom:12px;">Log Transaction</h3>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <h3 style="font-size:18px;font-weight:800;">${existing ? "Edit Transaksi" : "Catat Transaksi"}</h3>
+            <button type="button" class="icon-btn" id="tx-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+          </div>
           <form id="tx-form">
             <div class="field-group">
-              <label class="field-label">Description</label>
-              <div class="field-input-wrap"><input id="tx-title" placeholder="e.g. Iced Latte & Snacks" required /></div>
+              <label class="field-label">Keterangan</label>
+              <div class="field-input-wrap"><input id="tx-title" value="${esc(existing?.title || "")}" placeholder="Contoh: Kopi & Makan Siang" required /></div>
             </div>
-            <div class="field-group">
-              <label class="field-label">Amount (IDR)</label>
-              <div class="field-input-wrap"><input id="tx-amt" type="number" min="1000" step="1000" placeholder="50000" required /></div>
-            </div>
-            <div class="field-group">
-              <label class="field-label">Type</label>
-              <div class="field-input-wrap">
-                <select id="tx-type" style="width:100%;border:none;outline:none;background:transparent;font-weight:600;">
-                  <option value="expense">Expense (Outcome)</option>
-                  <option value="income">Income</option>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="field-group">
+                <label class="field-label">Nominal (IDR)</label>
+                <div class="field-input-wrap"><input id="tx-amt" type="number" min="1000" step="1000" value="${existing?.amount || ""}" placeholder="50000" required /></div>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Jenis</label>
+                <select id="tx-type" class="mini-input" style="height:44px;width:100%;">
+                  <option value="expense" ${(existing?.type || "expense") === "expense" ? "selected" : ""}>Pengeluaran</option>
+                  <option value="income" ${existing?.type === "income" ? "selected" : ""}>Pemasukan</option>
                 </select>
               </div>
             </div>
-            <button type="submit" class="btn-primary">Add Record</button>
+            <div class="field-group">
+              <label class="field-label">Kategori</label>
+              <div class="field-input-wrap"><input id="tx-cat" value="${esc(existing?.category || "")}" placeholder="Makan, Transport, Gaji, Tabungan..." /></div>
+            </div>
+            <button type="submit" class="btn-primary">${existing ? "Simpan Perubahan" : "Tambah Transaksi"}</button>
           </form>
         `, (mEl) => {
+          mEl.querySelector("#tx-close")?.addEventListener("click", () => app.closeModal());
           mEl.querySelector("#tx-form").addEventListener("submit", (e) => {
             e.preventDefault();
             const title = mEl.querySelector("#tx-title").value.trim();
             const amount = Number(mEl.querySelector("#tx-amt").value);
             const type = mEl.querySelector("#tx-type").value;
+            const category = mEl.querySelector("#tx-cat").value.trim() || (type === "income" ? "Income" : "Lifestyle");
             if (!title || !amount) return;
             Store.update(s => {
-              s.finance.transactions.unshift({
-                id: "tx" + Date.now(),
-                title,
-                category: type === "income" ? "Income" : "Lifestyle",
-                type,
-                amount,
-                date: "Today",
-                color: type === "income" ? "#10b981" : "#e11d62"
-              });
+              if (existing) {
+                const t = s.finance.transactions.find(x => x.id === existing.id);
+                if (t) { t.title = title; t.amount = amount; t.type = type; t.category = category; }
+              } else {
+                s.finance.transactions.unshift({
+                  id: "tx" + Date.now(),
+                  title,
+                  category,
+                  type,
+                  amount,
+                  date: "Hari ini",
+                  color: type === "income" ? "#9AE0C1" : "#F0A8BA"
+                });
+              }
             });
             app.closeModal();
-            app.toast("Financial record updated!");
+            app.toast(existing ? "Transaksi diperbarui!" : "Transaksi ditambahkan!");
             app.render(true);
+          });
+        });
+      };
+
+      el.querySelector("#fin-add").addEventListener("click", () => openTxModal(null));
+      el.querySelectorAll("[data-tx-edit]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tx = Store.get().finance.transactions.find(x => x.id === btn.dataset.txEdit);
+          if (tx) openTxModal(tx);
+        });
+      });
+      el.querySelectorAll("[data-tx-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          Store.update(s => {
+            s.finance.transactions = s.finance.transactions.filter(x => x.id !== btn.dataset.txDel);
+          });
+          app.toast("Transaksi dihapus");
+          app.render(true);
+        });
+      });
+      el.querySelectorAll("[data-bank-edit]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.bankEdit);
+          const b = Store.get().finance.banks[idx];
+          if (!b) return;
+          app.openModal(`
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+              <h3 style="font-size:18px;font-weight:800;">Edit Akun Bank / Dompet</h3>
+              <button type="button" class="icon-btn" id="bk-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
+            </div>
+            <form id="bk-form">
+              <div class="field-group"><label class="field-label">Nama Bank / E-Wallet</label><div class="field-input-wrap"><input id="bk-name" value="${esc(b.name)}" required /></div></div>
+              <div class="field-group"><label class="field-label">Persentase Alokasi (%)</label><div class="field-input-wrap"><input id="bk-pct" type="number" min="0" max="100" value="${b.pct}" required /></div></div>
+              <button type="submit" class="btn-primary">Simpan Alokasi</button>
+            </form>
+          `, (mEl) => {
+            mEl.querySelector("#bk-close")?.addEventListener("click", () => app.closeModal());
+            mEl.querySelector("#bk-form").addEventListener("submit", (e) => {
+              e.preventDefault();
+              const name = mEl.querySelector("#bk-name").value.trim();
+              const pct = Math.max(0, Math.min(100, Number(mEl.querySelector("#bk-pct").value || 0)));
+              if (!name) return;
+              Store.update(s => {
+                if (s.finance.banks[idx]) { s.finance.banks[idx].name = name; s.finance.banks[idx].pct = pct; }
+              });
+              app.closeModal();
+              app.toast("Alokasi bank diperbarui!");
+              app.render(true);
+            });
           });
         });
       });

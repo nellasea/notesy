@@ -129,10 +129,17 @@
   --rose-300: #F5E9D0;
   --rose-100: rgba(218, 168, 177, 0.22);
   --rose-50: rgba(218, 168, 177, 0.14);
-  --emerald-100: rgba(220, 224, 235, 0.16);
-  --amber-100: rgba(245, 233, 208, 0.18);
-  --indigo-100: rgba(220, 224, 235, 0.18);
-  --sky-100: rgba(220, 224, 235, 0.18);
+  --emerald-600: #9EE2C4;
+  --emerald-500: #B6EED4;
+  --emerald-100: rgba(158, 226, 196, 0.18);
+  --amber-500: #F4CE9E;
+  --amber-100: rgba(244, 206, 158, 0.18);
+  --indigo-500: #C8C3EC;
+  --indigo-600: #D7D2F5;
+  --indigo-100: rgba(200, 195, 236, 0.18);
+  --sky-500: #B7D5F2;
+  --sky-100: rgba(183, 213, 242, 0.18);
+  --violet-500: #E8B4C6;
   --violet-100: rgba(218, 108, 129, 0.22);
 
   /* Colorful Soft Pastel-Glass KPIs in Dark Mode (Sky, Pink, Lavender, Mint) */

@@ -1276,38 +1276,51 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                 </div>
               </div>
             </div>
-          ` : tab === "learning" ? `
+          ` : tab === "learning" ? (() => {
+            const statusFilter = cr.learningStatusFilter || "Semua";
+            const visibleStatuses = statusFilter === "Semua" ? statuses : statuses.filter(st => st === statusFilter);
+            const visibleLogs = statusFilter === "Semua" ? cr.learningLogs : cr.learningLogs.filter(l => l.status === statusFilter);
+            return `
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-              <span style="font-size:12.5px;color:var(--text-secondary);">Catat sesi belajar harian, centang progres & pindah status pemahaman</span>
-              <div style="display:flex;gap:6px;">
+              <span style="font-size:12.5px;color:var(--text-secondary);">Pilih status langsung lewat dropdown untuk mempercepat tracking belajarmu</span>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <select id="ll-filter-status" class="status-select" aria-label="Filter Status" style="min-width:140px;">
+                  <option value="Semua" ${statusFilter === "Semua" ? "selected" : ""}>Semua Status (${cr.learningLogs.length})</option>
+                  ${statuses.map(st => {
+                    const cnt = cr.learningLogs.filter(l => l.status === st).length;
+                    return `<option value="${esc(st)}" ${statusFilter === st ? "selected" : ""}>${esc(st)} (${cnt})</option>`;
+                  }).join("")}
+                </select>
                 <button type="button" class="pill-btn ${cr.learningView === "list" ? "brand" : ""}" data-lview="list" style="font-size:11.5px;">List View</button>
                 <button type="button" class="pill-btn ${cr.learningView === "board" ? "brand" : ""}" data-lview="board" style="font-size:11.5px;">Board Status</button>
               </div>
             </div>
 
             ${cr.learningView === "board" ? `
-              <div class="kanban-grid">
-                ${statuses.map(st => {
+              <div class="kanban-grid" style="${visibleStatuses.length === 1 ? "grid-template-columns:1fr;" : ""}">
+                ${visibleStatuses.map(st => {
                   const items = cr.learningLogs.filter(l => l.status === st);
                   return `
                     <div class="card kanban-col">
                       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                        <strong style="font-size:13px;">${st}</strong>
+                        <strong style="font-size:13.5px;">${st}</strong>
                         <span class="ws-tag" style="margin:0;">${items.length}</span>
                       </div>
-                      <div style="display:flex;flex-direction:column;gap:8px;">
+                      <div style="display:flex;flex-direction:column;gap:9px;">
                         ${items.length ? items.map(l => `
                           <div class="kanban-item">
-                            <span style="font-size:10.5px;color:var(--text-muted);">${esc(l.date)} · ${esc(l.day)}</span>
-                            <strong style="font-size:12.5px;display:block;margin:2px 0;">${esc(l.focus)}</strong>
-                            <p style="font-size:11.5px;color:var(--text-secondary);">${esc(l.topic)}</p>
-                            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;">
-                              <button type="button" class="pill-btn" data-ll-cycle="${l.id}" style="padding:3px 9px;font-size:10.5px;">Pindah Status →</button>
+                            <span style="font-size:11px;color:var(--text-muted);">${esc(l.date)} · ${esc(l.day)}</span>
+                            <strong style="font-size:13px;display:block;margin:3px 0;">${esc(l.focus)}</strong>
+                            <p style="font-size:12px;color:var(--text-secondary);line-height:1.45;">${esc(l.topic)}</p>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:9px;">
+                              <select class="status-select" data-ll-status="${l.id}" aria-label="Ubah status" style="flex:1;min-width:128px;">
+                                ${statuses.map(opt => `<option value="${esc(opt)}" ${l.status === opt ? "selected" : ""}>${esc(opt)}</option>`).join("")}
+                              </select>
                               <button type="button" class="mini-act-btn" data-ll-edit="${l.id}">Edit</button>
                               <button type="button" class="mini-act-btn danger" data-ll-del="${l.id}">×</button>
                             </div>
                           </div>
-                        `).join("") : `<span style="font-size:11.5px;color:var(--text-muted);">Kosong</span>`}
+                        `).join("") : `<span style="font-size:12px;color:var(--text-muted);">Belum ada item di status ini</span>`}
                       </div>
                     </div>
                   `;
@@ -1315,7 +1328,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
               </div>
             ` : `
               <div style="display:flex;flex-direction:column;gap:10px;">
-                ${cr.learningLogs.length ? cr.learningLogs.map(l => {
+                ${visibleLogs.length ? visibleLogs.map(l => {
                   const ck = l.checks || { core: false, practice: false, toefl: false, portfolio: false };
                   const pct = [ck.core, ck.practice, ck.toefl, ck.portfolio].filter(Boolean).length * 25;
                   return `
@@ -1325,12 +1338,15 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                           <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
                             <span class="time-badge">${esc(l.date)} (${esc(l.day)})</span>
                             <strong style="font-size:14px;">${esc(l.focus)}</strong>
+                            <span class="ws-tag" style="margin:0;">${pct}%</span>
                           </div>
                           <p style="font-size:12.5px;margin-top:5px;">${esc(l.topic)}</p>
                           <span style="font-size:11.5px;color:var(--text-secondary);display:block;margin-top:2px;">Output: ${esc(l.output)} • Next: ${esc(l.nextStep)}</span>
                         </div>
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                          <button type="button" class="pill-btn brand" data-ll-cycle="${l.id}" style="font-size:11px;">${esc(l.status)} (${pct}%)</button>
+                          <select class="status-select" data-ll-status="${l.id}" aria-label="Pilih status belajar">
+                            ${statuses.map(opt => `<option value="${esc(opt)}" ${l.status === opt ? "selected" : ""}>${esc(opt)}</option>`).join("")}
+                          </select>
                           <button type="button" class="mini-act-btn" data-ll-edit="${l.id}">Edit</button>
                           <button type="button" class="mini-act-btn danger" data-ll-del="${l.id}">Hapus</button>
                         </div>
@@ -1351,12 +1367,12 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                   `;
                 }).join("") : `
                   <div class="card" style="text-align:center;padding:24px;">
-                    <p style="font-size:13px;color:var(--text-secondary);">Belum ada log belajar. Klik "+ Log Belajar" di atas untuk mencatat hari ini!</p>
+                    <p style="font-size:13px;color:var(--text-secondary);">Belum ada log belajar untuk filter ini. Klik "+ Log Belajar" di atas untuk mencatat hari ini!</p>
                   </div>
                 `}
               </div>
             `}
-          ` : tab === "pm" ? `
+          `; })() : tab === "pm" ? `
             <div class="card" style="margin-bottom:14px;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
                 <div>
@@ -1562,6 +1578,16 @@ window.Notesy.Screens = window.Notesy.Screens || {};
         };
 
         const openProjectModal = (existing = null) => {
+          const basePeriods = [
+            "Jan 2027", "Feb 2027", "Mar 2027", "Apr 2027", "Mei 2027", "Jun 2027",
+            "Jul 2027", "Agu 2027", "Sep 2027", "Okt 2027", "Nov 2027", "Des 2027",
+            "Q1 2027", "Q2 2027", "Q3 2027", "Q4 2027",
+            "Semester Ganjil", "Semester Genap"
+          ];
+          const savedCustom = Array.isArray(Store.get().career.customPeriods) ? Store.get().career.customPeriods : [];
+          const allPeriods = [...new Set([...basePeriods, ...savedCustom])];
+          const curPeriod = existing?.month || "Q1 2027";
+          const isCustomInit = Boolean(curPeriod && !allPeriods.includes(curPeriod));
           app.openModal(`
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
               <h3 style="font-size:18px;font-weight:800;">${existing ? "Edit Proyek Portfolio" : "Tambah Proyek Portfolio"}</h3>
@@ -1570,8 +1596,18 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             <form id="pr-form">
               <div class="field-group"><label class="field-label">Nama Proyek</label><div class="field-input-wrap"><input id="pr-name" value="${esc(existing?.name || "")}" placeholder="Contoh: Aplikasi Booking Klinik / Analisis Penjualan" required /></div></div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                <div class="field-group"><label class="field-label">Periode / Bulan</label><div class="field-input-wrap"><input id="pr-month" value="${esc(existing?.month || "Q1 2027")}" /></div></div>
+                <div class="field-group">
+                  <label class="field-label">Periode / Bulan</label>
+                  <select id="pr-month-sel" class="mini-input" style="height:44px;width:100%;">
+                    ${allPeriods.map(p => `<option value="${esc(p)}" ${!isCustomInit && curPeriod === p ? "selected" : ""}>${esc(p)}</option>`).join("")}
+                    <option value="__custom__" ${isCustomInit ? "selected" : ""}>+ Tambah / Edit Periode Sendiri...</option>
+                  </select>
+                </div>
                 <div class="field-group"><label class="field-label">Jenis Proyek</label><div class="field-input-wrap"><input id="pr-kind" value="${esc(existing?.kind || "Personal Project")}" /></div></div>
+              </div>
+              <div class="field-group" id="pr-month-custom-wrap" style="display:${isCustomInit ? "block" : "none"};">
+                <label class="field-label">Tulis Periode Sendiri (otomatis tersimpan di daftar)</label>
+                <div class="field-input-wrap"><input id="pr-month-custom" value="${esc(isCustomInit ? curPeriod : "")}" placeholder="Contoh: Mar–Mei 2027 / Semester 6 / Libur Kuliah" /></div>
               </div>
               <div class="field-group"><label class="field-label">Masalah yang Diselesaikan</label><div class="field-input-wrap"><input id="pr-prob" value="${esc(existing?.problem || "")}" placeholder="Masalah utama yang ingin dipecahkan..." required /></div></div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
@@ -1583,12 +1619,22 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             </form>
           `, (mEl) => {
             mEl.querySelector("#pr-m-close")?.addEventListener("click", () => app.closeModal());
+            const selEl = mEl.querySelector("#pr-month-sel");
+            const customWrap = mEl.querySelector("#pr-month-custom-wrap");
+            const customInp = mEl.querySelector("#pr-month-custom");
+            selEl.addEventListener("change", () => {
+              const isCustom = selEl.value === "__custom__";
+              customWrap.style.display = isCustom ? "block" : "none";
+              if (isCustom) customInp.focus();
+            });
             mEl.querySelector("#pr-form").addEventListener("submit", e => {
               e.preventDefault();
               const name = mEl.querySelector("#pr-name").value.trim();
               if (!name) return;
+              const isCustom = selEl.value === "__custom__";
+              const chosenMonth = isCustom ? (customInp.value.trim() || "2027") : selEl.value;
               const payload = {
-                month: mEl.querySelector("#pr-month").value.trim() || "2027",
+                month: chosenMonth,
                 name,
                 kind: mEl.querySelector("#pr-kind").value.trim() || "Portfolio",
                 problem: mEl.querySelector("#pr-prob").value.trim(),
@@ -1597,6 +1643,12 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                 proof: mEl.querySelector("#pr-proof").value.trim() || "Case study & demo"
               };
               Store.update(s => {
+                if (isCustom && chosenMonth) {
+                  s.career.customPeriods = Array.isArray(s.career.customPeriods) ? s.career.customPeriods : [];
+                  if (!allPeriods.includes(chosenMonth) && !s.career.customPeriods.includes(chosenMonth)) {
+                    s.career.customPeriods.push(chosenMonth);
+                  }
+                }
                 if (existing) {
                   const target = s.career.projects.find(p => p.id === existing.id);
                   if (target) Object.assign(target, payload);
@@ -1719,6 +1771,20 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             app.render(true);
           });
         });
+        el.querySelector("#ll-filter-status")?.addEventListener("change", (e) => {
+          Store.update(s => { s.career.learningStatusFilter = e.target.value; });
+          app.render(true);
+        });
+        el.querySelectorAll("[data-ll-status]").forEach(sel => {
+          sel.addEventListener("change", () => {
+            Store.update(s => {
+              const l = s.career.learningLogs.find(x => x.id === sel.dataset.llStatus);
+              if (l) l.status = sel.value;
+            });
+            app.toast(`Status diubah ke "${sel.value}"`);
+            app.render(true);
+          });
+        });
         el.querySelectorAll("[data-ll-chk]").forEach(btn => {
           btn.addEventListener("click", () => {
             Store.update(s => {
@@ -1730,18 +1796,6 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                 l.progress = cnt * 25;
                 if (cnt === 4) l.status = "Sudah paham";
                 else if (cnt > 0 && l.status === "Belum mulai") l.status = "Sedang dipelajari";
-              }
-            });
-            app.render(true);
-          });
-        });
-        el.querySelectorAll("[data-ll-cycle]").forEach(btn => {
-          btn.addEventListener("click", () => {
-            Store.update(s => {
-              const l = s.career.learningLogs.find(x => x.id === btn.dataset.llCycle);
-              if (l) {
-                const idx = statuses.indexOf(l.status);
-                l.status = statuses[(idx + 1) % statuses.length];
               }
             });
             app.render(true);
