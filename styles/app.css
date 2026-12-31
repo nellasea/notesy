@@ -4256,5 +4256,55 @@ body.mobile-preview .food-water-grid { grid-template-columns: 1fr; }
 body.mobile-preview .meal-schedule-col { padding-left: 0; padding-top: 12px; border-left: none; border-top: 1px dashed var(--border-subtle); }
 body.mobile-preview .workspace-grid-4 { grid-template-columns: repeat(2, 1fr); }
 
+/* ================= WEEK OVERVIEW HIGH-CONTRAST BADGES ================= */
+.wk-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.wk-tone-violet { background: #ede9fe; color: #5b21b6; border-color: rgba(109, 40, 217, 0.22); }
+.wk-tone-sky { background: #e0f2fe; color: #0369a1; border-color: rgba(3, 105, 161, 0.22); }
+.wk-tone-rose { background: #ffe4ec; color: #be123c; border-color: rgba(190, 18, 60, 0.22); }
+.wk-tone-emerald { background: #d1fae5; color: #047857; border-color: rgba(4, 120, 87, 0.22); }
+.wk-tone-amber { background: #fef3c7; color: #b45309; border-color: rgba(180, 83, 9, 0.22); }
+.wk-tone-crimson { background: #fee2e2; color: #991b1b; border-color: rgba(153, 27, 27, 0.22); }
+
+[data-theme="dark"] .wk-tone-violet {
+  background: rgba(167, 139, 250, 0.28);
+  color: #f3e8ff;
+  border-color: rgba(216, 180, 254, 0.5);
+}
+[data-theme="dark"] .wk-tone-sky {
+  background: rgba(56, 189, 248, 0.26);
+  color: #e0f2fe;
+  border-color: rgba(125, 211, 252, 0.5);
+}
+[data-theme="dark"] .wk-tone-rose {
+  background: rgba(244, 63, 126, 0.34);
+  color: #ffe4ee;
+  border-color: rgba(253, 164, 196, 0.55);
+}
+[data-theme="dark"] .wk-tone-emerald {
+  background: rgba(52, 211, 153, 0.26);
+  color: #d1fae5;
+  border-color: rgba(110, 231, 183, 0.5);
+}
+[data-theme="dark"] .wk-tone-amber {
+  background: rgba(251, 191, 36, 0.28);
+  color: #fef3c7;
+  border-color: rgba(253, 224, 71, 0.5);
+}
+[data-theme="dark"] .wk-tone-crimson {
+  background: rgba(251, 113, 133, 0.32);
+  color: #ffe4e6;
+  border-color: rgba(253, 164, 175, 0.55);
+}
+
 
 

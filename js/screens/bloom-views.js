@@ -276,13 +276,13 @@ window.Notesy.Screens = window.Notesy.Screens || {};
     const { Icons, Store } = window.Notesy;
     const state = Store.get();
     const weekBlueprint = [
-      { day: "Senin", theme: "Core Study / Focus Block (60m)", badge: "Deep Study", color: "#8B5CF6" },
-      { day: "Selasa", theme: "Skill Practice & Exercises (60m)", badge: "Practice", color: "#4F7CAC" },
-      { day: "Rabu", theme: "Creative / Reading & Notes (45m)", badge: "Explore", color: "#E11D62" },
-      { day: "Kamis", theme: "Core Study & Lab Review (60m)", badge: "Focus", color: "#8B5CF6" },
-      { day: "Jumat", theme: "Wrap-up Tasks & Weekly Goals", badge: "Shipping", color: "#5E917D" },
-      { day: "Sabtu", theme: "Personal Project & Hobbies", badge: "Portfolio", color: "#D97706" },
-      { day: "Minggu", theme: "Weekly Review, Scorecard & Recovery", badge: "Reset", color: "#B51F35" }
+      { day: "Senin", theme: "Core Study / Focus Block (60m)", badge: "Deep Study", tone: "violet" },
+      { day: "Selasa", theme: "Skill Practice & Exercises (60m)", badge: "Practice", tone: "sky" },
+      { day: "Rabu", theme: "Creative / Reading & Notes (45m)", badge: "Explore", tone: "rose" },
+      { day: "Kamis", theme: "Core Study & Lab Review (60m)", badge: "Focus", tone: "violet" },
+      { day: "Jumat", theme: "Wrap-up Tasks & Weekly Goals", badge: "Shipping", tone: "emerald" },
+      { day: "Sabtu", theme: "Personal Project & Hobbies", badge: "Portfolio", tone: "amber" },
+      { day: "Minggu", theme: "Weekly Review, Scorecard & Recovery", badge: "Reset", tone: "crimson" }
     ];
 
     return {
@@ -299,20 +299,20 @@ window.Notesy.Screens = window.Notesy.Screens || {};
           </div>
 
           <div class="week-grid">
-            ${weekBlueprint.map((d, idx) => {
+            ${weekBlueprint.map((d) => {
               const logs = (state.career?.learningLogs || []).filter(l => (l.day || "").toLowerCase() === d.day.toLowerCase());
               return `
                 <div class="card week-day-card">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;">
                     <strong style="font-size:15px;">${d.day}</strong>
-                    <span class="ws-tag" style="margin:0;color:${d.color};">${d.badge}</span>
+                    <span class="wk-badge wk-tone-${d.tone}">${d.badge}</span>
                   </div>
                   <p style="font-size:12.5px;font-weight:600;margin-bottom:8px;">${d.theme}</p>
                   ${logs.length ? logs.slice(0, 2).map(l => `
                     <div style="font-size:11.5px;color:var(--text-secondary);padding:6px 8px;border-radius:10px;background:var(--bg-subtle);margin-bottom:6px;">
                       <strong>${esc(l.date)}</strong> · ${esc(l.topic)}
                     </div>
-                  `).join("") : `<div style="font-size:11.5px;color:var(--text-muted);padding:6px 8px;border-radius:10px;background:var(--bg-subtle);">Siap diisi di Daily Learning / Check-in</div>`}
+                  `).join("") : `<div style="font-size:11.5px;color:var(--text-secondary);padding:6px 8px;border-radius:10px;background:var(--bg-subtle);">Siap diisi di Daily Learning / Check-in</div>`}
                 </div>
               `;
             }).join("")}
