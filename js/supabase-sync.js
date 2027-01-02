@@ -301,6 +301,49 @@ window.Notesy.Cloud = (() => {
     notify();
   }
 
+  async function savePushSubscription(subJson, timezone, tzOffsetMin, enabled = true) {
+    const sb = initClient();
+    if (!sb || !currentUser || !subJson || !subJson.endpoint || !subJson.keys) return false;
+    try {
+      const { error } = await sb
+        .from("push_subscriptions")
+        .upsert({
+          user_id: currentUser.id,
+          endpoint: subJson.endpoint,
+          p256dh: subJson.keys.p256dh,
+          auth: subJson.keys.auth,
+          timezone: timezone || "Asia/Jakarta",
+          tz_offset_min: Number.isFinite(tzOffsetMin) ? tzOffsetMin : 420,
+          enabled: Boolean(enabled),
+          updated_at: new Date().toISOString()
+        }, { onConflict: "endpoint" });
+      return !error;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function triggerBackgroundPushTest(payload = {}) {
+    const sb = initClient();
+    if (!sb || !currentUser) return { ok: false, message: "Login akun dulu di menu Account." };
+    try {
+      const { data } = await sb.auth.getSession();
+      const token = data?.session?.access_token;
+      if (!token) return { ok: false, message: "Sesi login tidak ditemukan." };
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/send-scheduled-push`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    } catch (err) {
+      return { ok: false, message: err?.message || "Gagal menghubungi server push." };
+    }
+  }
+
   return {
     init,
     getStatus,
@@ -308,6 +351,8 @@ window.Notesy.Cloud = (() => {
     schedulePush,
     pushNow,
     pullNow: () => currentUser ? pullOrSeedWorkspace(currentUser) : Promise.resolve(),
+    savePushSubscription,
+    triggerBackgroundPushTest,
     signUp,
     resendConfirmation,
     signIn,

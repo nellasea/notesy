@@ -662,13 +662,24 @@
 
   const api = { navigate, render, toast, openModal, closeModal, toggleTheme, toggleAssistant, togglePomodoro };
 
-  // Live Status Clock
+  // Live Status Clock + Automatic Midnight Rollover (keeps all screens 100% on-time!)
+  let lastLiveDateISO = Store.getTodayISO();
   function tickClock() {
     const d = new Date();
-    if (statusTime) statusTime.textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    const hm = Store.formatTimeNow(d);
+    if (statusTime) statusTime.textContent = hm;
+    document.querySelectorAll("[data-live-clock]").forEach(el => {
+      el.textContent = hm;
+    });
+    const nowISO = Store.getTodayISO(d);
+    if (nowISO !== lastLiveDateISO) {
+      lastLiveDateISO = nowISO;
+      Store.syncToToday(true);
+      render(true);
+    }
   }
   tickClock();
-  setInterval(tickClock, 30000);
+  setInterval(tickClock, 15000);
 
   // Floating Studio Controls (Desktop)
   document.getElementById("btn-ctrl-theme")?.addEventListener("click", () => {
@@ -686,6 +697,13 @@
   window.Notesy.Motion?.init();
   applyTheme();
   applyMobilePreview();
+
+  // Support deep-link route from background Web Push click (e.g. /#checkin, /#schedule)
+  const initialHashRoute = (window.location.hash || "").replace(/^#\/?/, "").trim();
+  if (initialHashRoute && Screens[initialHashRoute] && isAuthed()) {
+    currentRoute = initialHashRoute;
+  }
+
   render();
   window.Notesy.Notifications?.init(api);
 
@@ -696,8 +714,12 @@
       render(true);
     });
     window.Notesy.Cloud.onStatusChange((st) => {
+      if (st.signedIn) {
+        window.Notesy.Notifications?.syncPushSubscription?.();
+      }
       if (st.signedIn && AUTH_ROUTES.has(currentRoute)) {
-        navigate("home");
+        const hashDest = (window.location.hash || "").replace(/^#\/?/, "").trim();
+        navigate(hashDest && Screens[hashDest] ? hashDest : "home");
       } else if (!st.signedIn && !isAuthed() && !AUTH_ROUTES.has(currentRoute)) {
         navigate("signup");
       } else if (currentRoute === "profile") {

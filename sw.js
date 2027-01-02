@@ -1,26 +1,26 @@
-/* Notesy Offline-Ready Service Worker v50 (Network-First + Native Notification Click Routing) */
-const CACHE_NAME = "notesy-pwa-v50";
+/* Notesy Offline-Ready Service Worker v51 (Network-First + Background Web Push + Deep-Link Click Routing) */
+const CACHE_NAME = "notesy-pwa-v51";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./styles/tokens.css?v=45",
-  "./styles/app.css?v=50",
+  "./styles/app.css?v=51",
   "./js/icons.js?v=49",
-  "./js/store.js?v=50",
-  "./js/supabase-sync.js?v=47",
+  "./js/store.js?v=51",
+  "./js/supabase-sync.js?v=51",
   "./js/themes.js?v=1",
   "./js/motion.js?v=2",
-  "./js/notifications.js?v=47",
+  "./js/notifications.js?v=51",
   "./js/flashcard-importer.js?v=27",
   "./js/screens/auth.js?v=41",
   "./js/screens/home.js?v=50",
-  "./js/screens/workspaces.js?v=50",
+  "./js/screens/workspaces.js?v=51",
   "./js/screens/social.js?v=50",
-  "./js/screens/life-os.js?v=50",
+  "./js/screens/life-os.js?v=51",
   "./js/screens/life-extra.js?v=50",
   "./js/screens/bloom-views.js?v=50",
-  "./js/app.js?v=48",
+  "./js/app.js?v=51",
   "./icons/notesy-logo.png?v=12",
   "./icons/apple-touch-icon.png",
   "./icons/icon-512.png",
@@ -44,6 +44,27 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+/* Background Web Push: fires OS notification even when web/tab is completely closed */
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (_) {
+    data = { title: "🔔 Pengingat Notesy", body: event.data ? event.data.text() : "Waktunya cek jadwalmu di Notesy!" };
+  }
+  const title = data.title || "🔔 Pengingat Notesy";
+  const options = {
+    body: data.body || "Ada jadwal atau deadline yang sudah waktunya!",
+    icon: "./icons/notesy-logo.png?v=12",
+    badge: "./icons/notesy-logo.png?v=12",
+    tag: data.tag || "notesy-push-" + Date.now(),
+    renotify: true,
+    vibrate: [140, 60, 140],
+    data: { route: data.route || "home" }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const route = (event.notification.data && event.notification.data.route) || "home";
@@ -57,7 +78,7 @@ self.addEventListener("notificationclick", (event) => {
         }
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow("./");
+        return self.clients.openWindow(`./#${route}`);
       }
     })
   );

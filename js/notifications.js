@@ -2,11 +2,61 @@
 window.Notesy = window.Notesy || {};
 
 window.Notesy.Notifications = (() => {
+  const VAPID_PUBLIC_KEY = "BE68YrDJ96ojvVmVLANRVKCue8ca0l7SZT9i82yyWFnJl1cyI4gf2r1GwUN5hpjahbjT9rhaIWh0_aDxHYuqDPY";
+
   let appApi = null;
   let pollTimer = null;
   let activeTimeouts = new Map();
   let bannerTimeout = null;
   let chimeCtx = null;
+  let pushSubscribed = false;
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+  }
+
+  function isPushSupported() {
+    return typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && isSupported();
+  }
+
+  async function syncPushSubscription(forcePrompt = false) {
+    if (!isPushSupported()) return false;
+    if (getPermission() !== "granted") {
+      if (!forcePrompt) return false;
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") return false;
+    }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      if (!reg || !reg.pushManager) return false;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+        });
+      }
+      const subJson = sub.toJSON ? sub.toJSON() : JSON.parse(JSON.stringify(sub));
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Jakarta";
+      const tzOffsetMin = -new Date().getTimezoneOffset();
+      const cloud = window.Notesy.Cloud;
+      if (cloud && cloud.getStatus().signedIn && typeof cloud.savePushSubscription === "function") {
+        const enabled = window.Notesy.Store?.get()?.preferences?.reminders !== false && window.Notesy.Store?.get()?.notifications?.enabled !== false;
+        const ok = await cloud.savePushSubscription(subJson, tz, tzOffsetMin, enabled);
+        pushSubscribed = Boolean(ok);
+        return pushSubscribed;
+      }
+      pushSubscribed = Boolean(sub);
+      return pushSubscribed;
+    } catch (_) {
+      return false;
+    }
+  }
 
   function esc(str) {
     return String(str || "")
@@ -95,9 +145,10 @@ window.Notesy.Notifications = (() => {
     try {
       const perm = await Notification.requestPermission();
       if (perm === "granted") {
+        await syncPushSubscription(false);
         fire({
           title: "Notifikasi Notesy Aktif!",
-          body: "Pengingat deadline, jadwal harian & makan sehat siap berjalan.",
+          body: "Pengingat deadline, jadwal harian & background push siap berjalan.",
           tag: "notesy-perm-ok",
           route: "home",
           skipLog: false
@@ -399,6 +450,33 @@ window.Notesy.Notifications = (() => {
           }
         }
       });
+      // 3b. Daily Check-in timed activities (e.g., 06.30, 19.30)
+      if (st.checkin && typeof Store.getCheckinDayView === "function") {
+        const dayView = Store.getCheckinDayView(todayISO);
+        const activeMode = dayView.mode || st.checkin.mode || "good";
+        const planList = (dayView.plans && dayView.plans[activeMode]) || [];
+        planList.filter(item => item && !item.done).forEach(item => {
+          const m = String(item.time || "").match(/\b(\d{1,2})[.:](\d{2})\b/);
+          if (!m) return;
+          const hh = Number(m[1]);
+          const mm = Number(m[2]);
+          if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return;
+          const startMins = hh * 60 + mm;
+          const delta = startMins - nowMins;
+          if (delta <= 0 && delta >= -2) {
+            const key = `ci-${item.id}-${todayISO}-${startMins}`;
+            if (!hasNotified(key)) {
+              markNotified(key);
+              fire({
+                title: `✨ Check-in (${item.time})`,
+                body: item.text || "Waktunya aktivitas terjadwalmu!",
+                route: "checkin",
+                tag: key
+              });
+            }
+          }
+        });
+      }
     }
 
     // 4. Healthy Meal Schedule & Water Reminder
@@ -508,6 +586,7 @@ window.Notesy.Notifications = (() => {
     const cfg = state.notifications;
     const perm = getPermission();
     const iosTab = isIOSBrowserTab();
+    const signedIn = Boolean(window.Notesy.Cloud?.getStatus()?.signedIn);
     const liveSummary = buildLiveSummary(state);
     const pendingCustom = (cfg.customReminders || []).filter(r => !r.fired);
 
@@ -517,29 +596,48 @@ window.Notesy.Notifications = (() => {
     }, { skipCloudPush: true });
     updateBellBadges();
 
+    if (perm === "granted" && signedIn && !pushSubscribed) {
+      syncPushSubscription(false);
+    }
+
     const permBanner = perm === "granted"
-      ? `<div class="notif-perm-card ok">
-           <div><strong>✅ Notifikasi Browser Aktif</strong><span>Alert akan muncul di perangkat & di dalam Notesy.</span></div>
-         </div>`
+      ? (signedIn
+        ? `<div class="notif-perm-card ok">
+             <div>
+               <strong>📡 Background Push Aktif (On-Time!)</strong>
+               <span>Notifikasi jadwal, check-in, makan & deadline tetap masuk walau web/tab ditutup.</span>
+             </div>
+             <button type="button" class="pill-btn brand" id="notif-test-bg" style="font-size:11px;flex-shrink:0;">Tes Push</button>
+           </div>`
+        : `<div class="notif-perm-card ok">
+             <div>
+               <strong>✅ Notifikasi Browser Aktif</strong>
+               <span>Login di menu Account agar pengingat tetap terkirim walau web ditutup (Background Push).</span>
+             </div>
+             <button type="button" class="pill-btn" id="notif-go-account" style="font-size:11px;flex-shrink:0;">Account</button>
+           </div>`)
       : perm === "denied"
       ? `<div class="notif-perm-card warn">
            <div><strong>⚠️ Izin Browser Diblokir</strong><span>Aktifkan lewat ikon gembok/Site Settings browser. Notifikasi in-app + chime tetap aktif!</span></div>
          </div>`
       : iosTab
       ? `<div class="notif-perm-card info">
-           <div><strong>📱 Mode Browser iOS/iPadOS</strong><span>Notifikasi in-app + chime aktif. Untuk push sistem iOS, tap Share → Add to Home Screen.</span></div>
-           ${isSupported() ? `<button type="button" class="pill-btn brand" id="notif-req-perm" style="font-size:11px;">Coba Aktifkan</button>` : ""}
+           <div><strong>📱 Mode Browser iOS/iPadOS</strong><span>Untuk Background Push saat aplikasi ditutup di iPhone/iPad, tap Share → Add to Home Screen, lalu aktifkan notifikasi.</span></div>
+           ${isSupported() ? `<button type="button" class="pill-btn brand" id="notif-req-perm" style="font-size:11px;">Aktifkan</button>` : ""}
          </div>`
       : `<div class="notif-perm-card info">
-           <div><strong>🔔 Aktifkan Notifikasi Perangkat</strong><span>Terima pengingat deadline, kelas & makan sehat langsung di layar.</span></div>
+           <div><strong>🔔 Aktifkan Notifikasi & Background Push</strong><span>Terima pengingat deadline, jadwal & check-in on-time bahkan saat web ditutup.</span></div>
            <button type="button" class="pill-btn brand" id="notif-req-perm" style="font-size:11.5px;">Aktifkan</button>
          </div>`;
+
+    const nextClockDate = new Date(Date.now() + 15 * 60000);
+    const defaultClockVal = `${String(nextClockDate.getHours()).padStart(2, "0")}:${String(nextClockDate.getMinutes()).padStart(2, "0")}`;
 
     app.openModal(`
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
         <div>
           <h3 style="font-size:18px;font-weight:800;line-height:1.15;">Pusat Notifikasi & Pengingat</h3>
-          <span style="font-size:11.5px;color:var(--text-secondary);">Deadline, jadwal harian & nutrisi sehat</span>
+          <span style="font-size:11.5px;color:var(--text-secondary);">On-Time • ${Store.formatFullDateID()} • ${Store.formatTimeNow()}</span>
         </div>
         <button type="button" class="icon-btn" id="notif-close" style="width:34px;height:34px;">${window.Notesy.Icons.get("close", 16)}</button>
       </div>
@@ -556,7 +654,7 @@ window.Notesy.Notifications = (() => {
           ${cfg.deadlines !== false ? "✓" : "○"} Deadline
         </button>
         <button type="button" class="pill-btn ${cfg.schedule !== false ? "active-chip" : ""}" data-ntog="schedule" style="font-size:11px;justify-content:flex-start;">
-          ${cfg.schedule !== false ? "✓" : "○"} Jadwal & Task
+          ${cfg.schedule !== false ? "✓" : "○"} Jadwal & Check-in
         </button>
         <button type="button" class="pill-btn ${cfg.mealsWater !== false ? "active-chip" : ""}" data-ntog="mealsWater" style="font-size:11px;justify-content:flex-start;">
           ${cfg.mealsWater !== false ? "✓" : "○"} Makan & Air
@@ -566,12 +664,19 @@ window.Notesy.Notifications = (() => {
         </button>
       </div>
 
-      <!-- Quick Custom Reminder Creator -->
+      <!-- Quick Custom Reminder Creator (Exact Clock Time OR Countdown) -->
       <form id="notif-custom-form" class="notif-quick-form">
-        <strong style="font-size:12.5px;display:block;margin-bottom:7px;">⏰ Buat Pengingat Cepat</strong>
-        <div style="display:flex;gap:7px;flex-wrap:wrap;">
-          <input id="notif-rem-title" class="mini-input" style="flex:1;min-width:150px;" placeholder="Contoh: Kumpulkan tugas / Minum vitamin..." required />
-          <select id="notif-rem-delay" class="mini-input" style="width:128px;">
+        <strong style="font-size:12.5px;display:block;margin-bottom:7px;">⏰ Buat Pengingat Cepat (Jalan walau web ditutup)</strong>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:7px;">
+          <input id="notif-rem-title" class="mini-input" style="flex:1;min-width:150px;" placeholder="Contoh: Belajar Inggris / Minum vitamin..." required />
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+          <select id="notif-rem-mode" class="mini-input" style="width:128px;">
+            <option value="time" selected>Jam spesifik</option>
+            <option value="delay">Hitung mundur</option>
+          </select>
+          <input id="notif-rem-clock" type="time" class="mini-input" value="${defaultClockVal}" style="width:120px;" />
+          <select id="notif-rem-delay" class="mini-input" style="width:128px;display:none;">
             <option value="10">10 detik lagi</option>
             <option value="60" selected>1 menit lagi</option>
             <option value="300">5 menit lagi</option>
@@ -579,7 +684,7 @@ window.Notesy.Notifications = (() => {
             <option value="1800">30 menit lagi</option>
             <option value="3600">1 jam lagi</option>
           </select>
-          <button type="submit" class="pill-btn brand" style="padding:7px 13px;">Setel</button>
+          <button type="submit" class="pill-btn brand" style="padding:7px 14px;margin-left:auto;">Setel</button>
         </div>
       </form>
 
@@ -588,7 +693,7 @@ window.Notesy.Notifications = (() => {
           <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:6px;">Pengingat Terjadwal (${pendingCustom.length})</div>
           <div style="display:flex;flex-direction:column;gap:6px;">
             ${pendingCustom.map(r => {
-              const tLabel = new Date(r.fireAtISO).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+              const tLabel = new Date(r.fireAtISO).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
               return `
                 <div class="notif-item-row">
                   <div style="flex:1;min-width:0;">
@@ -644,14 +749,30 @@ window.Notesy.Notifications = (() => {
     `, (mEl) => {
       mEl.querySelector("#notif-close")?.addEventListener("click", () => app.closeModal());
 
+      mEl.querySelector("#notif-go-account")?.addEventListener("click", () => {
+        app.closeModal();
+        app.navigate("profile");
+      });
+
       mEl.querySelector("#notif-req-perm")?.addEventListener("click", async () => {
         await requestPermission();
         openCenter(app);
       });
 
+      mEl.querySelector("#notif-test-bg")?.addEventListener("click", async () => {
+        app.toast("📡 Mengirim Background Push dari server...");
+        await syncPushSubscription(false);
+        const res = await window.Notesy.Cloud?.triggerBackgroundPushTest?.();
+        if (res && res.ok) {
+          app.toast("✅ Background Push terkirim ke perangkatmu!");
+        } else {
+          app.toast(res?.message || "Pastikan izin notifikasi aktif & coba lagi.");
+        }
+      });
+
       mEl.querySelector("#notif-test-now")?.addEventListener("click", async () => {
         if (getPermission() === "default") {
-          try { await Notification.requestPermission(); } catch (_) {}
+          try { await Notification.requestPermission(); await syncPushSubscription(false); } catch (_) {}
         }
         const activeDl = (Store.get().deadlines || []).find(d => !d.done);
         fire({
@@ -667,7 +788,7 @@ window.Notesy.Notifications = (() => {
 
       mEl.querySelector("#notif-test-5s")?.addEventListener("click", async () => {
         if (getPermission() === "default") {
-          try { await Notification.requestPermission(); } catch (_) {}
+          try { await Notification.requestPermission(); await syncPushSubscription(false); } catch (_) {}
         }
         scheduleCustomReminder({
           title: "⏱️ Pengingat 5 Detik Notesy!",
@@ -689,21 +810,47 @@ window.Notesy.Notifications = (() => {
         });
       });
 
+      const modeSel = mEl.querySelector("#notif-rem-mode");
+      const clockInp = mEl.querySelector("#notif-rem-clock");
+      const delaySel = mEl.querySelector("#notif-rem-delay");
+      modeSel?.addEventListener("change", () => {
+        const isTime = modeSel.value === "time";
+        if (clockInp) clockInp.style.display = isTime ? "" : "none";
+        if (delaySel) delaySel.style.display = isTime ? "none" : "";
+      });
+
       mEl.querySelector("#notif-custom-form")?.addEventListener("submit", async (e) => {
         e.preventDefault();
         const title = mEl.querySelector("#notif-rem-title").value.trim();
-        const delaySec = Number(mEl.querySelector("#notif-rem-delay").value || 60);
         if (!title) return;
         if (getPermission() === "default") {
-          try { await Notification.requestPermission(); } catch (_) {}
+          try { await Notification.requestPermission(); await syncPushSubscription(false); } catch (_) {}
         }
-        scheduleCustomReminder({
-          title,
-          body: "Pengingat terjadwal yang kamu buat di Notesy.",
-          delaySeconds: delaySec,
-          route: "home"
-        });
-        app.toast(`⏰ Pengingat "${title}" aktif!`);
+        if (modeSel && modeSel.value === "time" && clockInp && clockInp.value) {
+          const [hh, mm] = clockInp.value.split(":").map(Number);
+          const target = new Date();
+          target.setHours(hh, mm, 0, 0);
+          if (target.getTime() <= Date.now()) {
+            target.setDate(target.getDate() + 1); // tomorrow if time already passed today
+          }
+          scheduleCustomReminder({
+            title,
+            body: `Pengingat terjadwal pukul ${clockInp.value} dari Notesy.`,
+            fireAtISO: target.toISOString(),
+            route: "home"
+          });
+          app.toast(`⏰ Pengingat "${title}" disetel pukul ${clockInp.value}!`);
+        } else {
+          const delaySec = Number(delaySel?.value || 60);
+          scheduleCustomReminder({
+            title,
+            body: "Pengingat terjadwal yang kamu buat di Notesy.",
+            delaySeconds: delaySec,
+            route: "home"
+          });
+          app.toast(`⏰ Pengingat "${title}" aktif!`);
+        }
+        window.Notesy.Cloud?.pushNow?.();
         openCenter(app);
       });
 
@@ -717,6 +864,7 @@ window.Notesy.Notifications = (() => {
           Store.update(s => {
             s.notifications.customReminders = (s.notifications.customReminders || []).filter(r => r.id !== id);
           });
+          window.Notesy.Cloud?.pushNow?.();
           app.toast("Pengingat dibatalkan");
           openCenter(app);
         });
@@ -752,6 +900,11 @@ window.Notesy.Notifications = (() => {
     const pending = window.Notesy.Store?.get()?.notifications?.customReminders || [];
     pending.forEach(r => { if (!r.fired) armTimeoutForReminder(r); });
 
+    // Auto-sync Background Push subscription if already granted
+    if (getPermission() === "granted") {
+      syncPushSubscription(false);
+    }
+
     // Initial check shortly after startup + regular 15s polling
     setTimeout(() => {
       checkScheduledAlerts();
@@ -768,6 +921,7 @@ window.Notesy.Notifications = (() => {
       if (document.visibilityState === "visible") {
         checkScheduledAlerts();
         updateBellBadges();
+        if (getPermission() === "granted") syncPushSubscription(false);
       }
     });
   }
@@ -777,6 +931,7 @@ window.Notesy.Notifications = (() => {
     fire,
     requestPermission,
     getPermission,
+    syncPushSubscription,
     scheduleCustomReminder,
     checkScheduledAlerts,
     openCenter,

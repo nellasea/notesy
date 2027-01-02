@@ -45,6 +45,50 @@ window.Notesy.Store = (() => {
     };
   }
 
+  function getTodayISO(dateOverride) {
+    return formatDateISO(dateOverride instanceof Date ? dateOverride : new Date());
+  }
+
+  function formatFullDateID(dateOverride) {
+    const info = getTodayInfo(dateOverride);
+    return `${info.weekdayId}, ${info.dayNum} ${info.monthName} ${info.year}`;
+  }
+
+  function formatISODateID(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return formatFullDateID();
+    const [y, m, d] = iso.split("-").map(Number);
+    return formatFullDateID(new Date(y, m - 1, d));
+  }
+
+  function formatTimeNow(dateOverride) {
+    return getTodayInfo(dateOverride).timeStr;
+  }
+
+  function cloneUncheckedList(arr) {
+    return (Array.isArray(arr) ? arr : []).map(it => Object.assign({}, it, { done: false }));
+  }
+
+  function cloneUncheckedPlans(plans) {
+    const p = plans || {};
+    return {
+      good: cloneUncheckedList(p.good),
+      bad: cloneUncheckedList(p.bad),
+      free: cloneUncheckedList(p.free)
+    };
+  }
+
+  function normalizeJournalEntry(raw) {
+    if (!raw) return { morning: "", night: "" };
+    if (typeof raw === "string") return { morning: raw, night: "" };
+    if (typeof raw === "object") {
+      return {
+        morning: typeof raw.morning === "string" ? raw.morning : "",
+        night: typeof raw.night === "string" ? raw.night : ""
+      };
+    }
+    return { morning: "", night: "" };
+  }
+
   function defaultWeekPlan() {
     return [
       { id: "wk1", day: "Senin", theme: "Core Study / Focus Block (60m)", badge: "Deep Study", tone: "violet", tasks: [{ id: "wt1", text: "Review materi inti minggu ini", done: false }] },
@@ -63,6 +107,7 @@ window.Notesy.Store = (() => {
     tomorrow.setDate(today.dayNum + 1);
     const tomorrowIso = formatDateISO(tomorrow);
     return {
+      lastActiveDate: today.iso,
       theme: "light", // "light" (Cherry Cream) | "dark" (Burgundy Velvet)
       mobilePreview: false,
       loggedIn: false,
@@ -622,6 +667,26 @@ window.Notesy.Store = (() => {
     out.checkin = Object.assign({}, defaults.checkin, saved.checkin || {});
     out.checkin.plans = Object.assign({}, defaults.checkin.plans, (saved.checkin && saved.checkin.plans) || {});
     out.checkin.closeDay = Object.assign({}, defaults.checkin.closeDay, (saved.checkin && saved.checkin.closeDay) || {});
+    if (!out.checkin.dailyLogs || typeof out.checkin.dailyLogs !== "object") out.checkin.dailyLogs = {};
+    ensureCheckinTemplates(out.checkin);
+    const todayIsoNow = getTodayISO();
+    const hasLegacyProgress = Object.keys(out.checkin.dailyLogs).length === 0 && (
+      ["good", "bad", "free"].some(m => (out.checkin.plans[m] || []).some(x => x.done)) ||
+      (out.checkin.closeDay && (out.checkin.closeDay.closed || out.checkin.closeDay.bestMoment || out.checkin.closeDay.learned))
+    );
+    if (hasLegacyProgress) {
+      out.checkin.dailyLogs[todayIsoNow] = {
+        mode: out.checkin.mode || "good",
+        energy: out.checkin.energy ?? 4,
+        moodScore: out.checkin.moodScore ?? 4,
+        dayFocus: out.checkin.dayFocus || "",
+        plans: JSON.parse(JSON.stringify(out.checkin.plans)),
+        topPriorities: JSON.parse(JSON.stringify(out.checkin.topPriorities || [])),
+        closingChecklist: JSON.parse(JSON.stringify(out.checkin.closingChecklist || [])),
+        stickers: Array.isArray(out.checkin.stickers) ? [...out.checkin.stickers] : [],
+        closeDay: Object.assign({ bestMoment: "", learned: "", tomorrowWill: "", closed: false }, out.checkin.closeDay || {})
+      };
+    }
     out.goals2027 = Object.assign({}, defaults.goals2027, saved.goals2027 || {});
     out.career = Object.assign({}, defaults.career, saved.career || {});
     out.wishlistBudget = Object.assign({}, defaults.wishlistBudget, saved.wishlistBudget || {});
@@ -639,6 +704,98 @@ window.Notesy.Store = (() => {
     return out;
   }
 
+  function ensureCheckinTemplates(ci) {
+    if (!ci.templates || !ci.templates.plans) {
+      ci.templates = {
+        plans: cloneUncheckedPlans(ci.plans),
+        topPriorities: cloneUncheckedList(ci.topPriorities),
+        closingChecklist: cloneUncheckedList(ci.closingChecklist)
+      };
+    }
+    if (!ci.dailyLogs || typeof ci.dailyLogs !== "object") {
+      ci.dailyLogs = {};
+    }
+    return ci.templates;
+  }
+
+  function makeFreshCheckinDay(ci) {
+    const tpl = ensureCheckinTemplates(ci);
+    return {
+      mode: ci.mode || "good",
+      energy: 4,
+      moodScore: 4,
+      dayFocus: "",
+      plans: cloneUncheckedPlans(tpl.plans),
+      topPriorities: cloneUncheckedList(tpl.topPriorities),
+      closingChecklist: cloneUncheckedList(tpl.closingChecklist),
+      stickers: [],
+      closeDay: { bestMoment: "", learned: "", tomorrowWill: "", closed: false }
+    };
+  }
+
+  function getCheckinDayView(dateKey, targetState = state) {
+    const ci = targetState.checkin;
+    const key = dateKey || ci.selectedDateKey || getTodayISO();
+    ensureCheckinTemplates(ci);
+    if (ci.dailyLogs[key]) return ci.dailyLogs[key];
+    return makeFreshCheckinDay(ci);
+  }
+
+  function ensureCheckinDay(ci, dateKey) {
+    const key = dateKey || ci.selectedDateKey || getTodayISO();
+    ensureCheckinTemplates(ci);
+    if (!ci.dailyLogs[key]) {
+      ci.dailyLogs[key] = makeFreshCheckinDay(ci);
+    }
+    return ci.dailyLogs[key];
+  }
+
+  function getCheckinDayStats(dateKey, targetState = state) {
+    const ci = targetState.checkin;
+    const log = ci && ci.dailyLogs && ci.dailyLogs[dateKey];
+    if (!log) return { hasData: false, done: 0, total: 0, pct: 0, closed: false, mode: "good" };
+    const mode = log.mode || "good";
+    const list = (log.plans && log.plans[mode]) || [];
+    const done = list.filter(x => x.done).length;
+    const total = list.length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    const closed = Boolean(log.closeDay && log.closeDay.closed);
+    const hasActivity = done > 0 || closed || Boolean(log.dayFocus) || (log.stickers && log.stickers.length > 0) ||
+      (log.topPriorities || []).some(t => t.done) || (log.closingChecklist || []).some(c => c.done);
+    return { hasData: hasActivity, done, total, pct, closed, mode };
+  }
+
+  function syncToToday(target, force = false) {
+    if (!target) return false;
+    const t = getTodayInfo();
+    const dayRolledOver = target.lastActiveDate !== t.iso;
+    let changed = false;
+    if (force || dayRolledOver || !/^\d{4}-\d{2}-\d{2}$/.test(target.selectedScheduleDay || "")) {
+      target.selectedScheduleDay = t.iso;
+      changed = true;
+    }
+    if (force || dayRolledOver || !target.checkin.selectedDateKey) {
+      target.checkin.selectedDateKey = t.iso;
+      target.checkin.viewYear = t.year;
+      target.checkin.viewMonth = t.monthIdx;
+      changed = true;
+    }
+    if (force || dayRolledOver || !target.journal.selectedDateKey) {
+      target.journal.selectedDateKey = t.iso;
+      target.journal.selectedDate = t.dayNum;
+      target.journal.viewYear = t.year;
+      target.journal.viewMonth = t.monthIdx;
+      changed = true;
+    }
+    if (force || dayRolledOver) {
+      target.calendar2027.selectedMonth = t.monthIdx;
+      target.calendar2027.selectedDay = t.dayNum;
+      target.lastActiveDate = t.iso;
+      changed = true;
+    }
+    return changed;
+  }
+
   function load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
@@ -646,6 +803,7 @@ window.Notesy.Store = (() => {
         const parsed = JSON.parse(raw);
         const merged = deepMergeDefaults(defaultData(), parsed);
         merged.pomodoro.running = false;
+        syncToToday(merged, false);
         // Harmonize legacy neon colors into the Burgundy / Rose / Pearl palette
         const paletteMap = {
           "#e11d62": "#BF2B54",
@@ -661,7 +819,9 @@ window.Notesy.Store = (() => {
         return merged;
       }
     } catch (_) {}
-    return defaultData();
+    const fresh = defaultData();
+    ensureCheckinTemplates(fresh.checkin);
+    return fresh;
   }
 
   let state = load();
@@ -691,6 +851,7 @@ window.Notesy.Store = (() => {
     merged.loggedIn = true;
     merged.mobilePreview = state.mobilePreview;
     if (authUser?.email) merged.user.email = authUser.email;
+    syncToToday(merged, false);
     state = merged;
     save({ skipCloudPush: true });
     cloudHooks.forEach(fn => { try { fn(state); } catch (_) {} });
@@ -931,6 +1092,13 @@ window.Notesy.Store = (() => {
   return {
     get, update, reset, createFreshWorkspace, replaceFromCloud, onExternalSync,
     getTodayInfo, formatDateISO, defaultWeekPlan,
+    getTodayISO, formatFullDateID, formatISODateID, formatTimeNow,
+    normalizeJournalEntry, ensureCheckinTemplates, getCheckinDayView, ensureCheckinDay, getCheckinDayStats,
+    syncToToday: (force = false) => {
+      const changed = syncToToday(state, force);
+      if (changed) save({ skipCloudPush: true });
+      return changed;
+    },
     formatIDR, formatShortIDR, formatHour,
     getHabitStats, getFinanceSummary,
     planMyDay, smartPlanDay, quickAddAndPlan, getTimelineItems

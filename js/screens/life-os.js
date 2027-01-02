@@ -15,14 +15,22 @@ window.Notesy.Screens = window.Notesy.Screens || {};
   }
 
   /* =========================================================================
-     1. DAILY CHECK-IN & TASK TRACKER 2027
+     1. DAILY CHECK-IN & TASK TRACKER 2027 (Auto-Saved Per Date + Calendar)
      ========================================================================= */
   window.Notesy.Screens.checkin = () => {
     const { Icons, Store } = window.Notesy;
     const state = Store.get();
     const ci = state.checkin;
-    const mode = ci.mode || "good";
-    const planList = ci.plans[mode] || [];
+    const now = new Date();
+    const todayISO = Store.getTodayISO(now);
+    const selectedKey = ci.selectedDateKey || todayISO;
+    const isSelectedToday = selectedKey === todayISO;
+    const isPastDay = selectedKey < todayISO;
+    const selLabel = Store.formatISODateID(selectedKey);
+
+    const dayData = Store.getCheckinDayView(selectedKey);
+    const mode = dayData.mode || ci.mode || "good";
+    const planList = (dayData.plans && dayData.plans[mode]) || [];
     const planDone = planList.filter(i => i.done).length;
     const planPct = planList.length ? Math.round((planDone / planList.length) * 100) : 0;
 
@@ -33,12 +41,35 @@ window.Notesy.Screens = window.Notesy.Screens || {};
     };
     const activeMeta = modeMeta[mode];
 
+    // Month calendar grid for Daily Check-in history
+    const viewYear = Number.isInteger(ci.viewYear) ? ci.viewYear : Number(selectedKey.slice(0, 4)) || now.getFullYear();
+    const viewMonth = Number.isInteger(ci.viewMonth) ? ci.viewMonth : (Number(selectedKey.slice(5, 7)) - 1);
+    const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    const weekDays = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+    const pad2 = n => String(n).padStart(2, "0");
+    const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const calCells = [];
+    for (let i = 0; i < firstDow; i++) calCells.push(null);
+    let loggedDaysInMonth = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${viewYear}-${pad2(viewMonth + 1)}-${pad2(d)}`;
+      const stats = Store.getCheckinDayStats(iso);
+      if (stats.hasData) loggedDaysInMonth++;
+      calCells.push({ d, iso, stats });
+    }
+
+    const shiftISODate = (iso, deltaDays) => {
+      const [y, m, d] = iso.split("-").map(Number);
+      return Store.getTodayISO(new Date(y, m - 1, d + deltaDays));
+    };
+
     const allStickers = ["✨", "🌷", "💧", "📚", "🔥", "🧘‍♀️", "🍓", "💻", "🌙", "🏅", "☕", "🎯"];
     const deadlines = state.deadlines || [];
     const dlAreaFilter = ci.dlAreaFilter || "Semua";
     const visibleDeadlines = dlAreaFilter === "Semua" ? deadlines : deadlines.filter(d => d.area === dlAreaFilter);
     const activeDeadlines = deadlines.filter(d => !d.done);
-    const closedDone = (ci.closingChecklist || []).filter(c => c.done).length;
+    const closedDone = (dayData.closingChecklist || []).filter(c => c.done).length;
 
     return {
       activeTab: "checkin",
@@ -48,16 +79,34 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             <button class="icon-btn" id="ci-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
             <div class="sub-header-titles">
               <h1>Daily Check-in & Deadlines</h1>
-              <p>Pilih mode harimu (Good / Bad / Free) • Task Tracker 2027 • Close Your Day</p>
+              <p>Tersimpan otomatis per hari • <span data-live-clock>${Store.formatTimeNow()}</span></p>
             </div>
             <button class="pill-btn brand" id="ci-add-dl">${Icons.get("plus", 14, 2.4)} Deadline</button>
           </div>
 
-          <!-- 3 Mutually Exclusive Daily Modes (Notion Daily Check-in) -->
+          <!-- Per-Day Date Bar (No Manual Reset Needed!) -->
+          <div class="card ci-date-bar" style="margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="icon-btn" id="ci-prev-day" style="width:34px;height:34px;" aria-label="Hari sebelumnya">‹</button>
+                <div>
+                  <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                    <strong style="font-size:15px;">📅 ${esc(selLabel)}</strong>
+                    <span class="ws-tag" style="margin:0;">${isSelectedToday ? "Hari Ini" : isPastDay ? "Riwayat" : "Mendatang"}</span>
+                  </div>
+                  <span style="font-size:11.5px;color:var(--text-secondary);">Setiap tanggal punya catatan sendiri — besok otomatis mulai segar tanpa perlu reset</span>
+                </div>
+                <button type="button" class="icon-btn" id="ci-next-day" style="width:34px;height:34px;" aria-label="Hari berikutnya">›</button>
+              </div>
+              ${!isSelectedToday ? `<button type="button" class="pill-btn brand" id="ci-jump-today" style="font-size:11.5px;">Kembali ke Hari Ini</button>` : `<span style="font-size:11.5px;font-weight:700;color:var(--emerald-600);">✓ Auto-simpan per hari</span>`}
+            </div>
+          </div>
+
+          <!-- 3 Mutually Exclusive Daily Modes (Per Selected Date) -->
           <div class="mode-switch-grid">
             ${["good", "bad", "free"].map(m => {
               const info = modeMeta[m];
-              const list = ci.plans[m] || [];
+              const list = (dayData.plans && dayData.plans[m]) || [];
               const done = list.filter(x => x.done).length;
               return `
                 <button class="mode-card ${mode === m ? "active" : ""}" data-ci-mode="${m}">
@@ -72,59 +121,92 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             }).join("")}
           </div>
 
-          <!-- Daily Setup: Focus + Energy/Mood + Top 3 Priorities -->
+          <!-- Main Grid: Checklist Left + Calendar & Daily Setup Right -->
           <div class="bento-2col" style="margin-bottom:16px;">
             <div class="card">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;">
                 <div>
                   <strong style="font-size:15px;">${activeMeta.emoji} ${activeMeta.title}</strong>
                   <p style="font-size:12px;color:var(--text-secondary);margin-top:2px;">${activeMeta.desc}</p>
                 </div>
-                <span class="ws-tag" style="margin:0;font-size:11.5px;">${planPct}% (${planDone}/${planList.length})</span>
+                <span class="ws-tag" style="margin:0;font-size:11.5px;flex-shrink:0;">${planPct}% (${planDone}/${planList.length})</span>
               </div>
               <div class="bar-track" style="height:9px;margin-bottom:14px;">
                 <div class="bar-fill" style="width:${planPct}%;background:var(--grad-brand);"></div>
               </div>
 
               <div class="ci-checklist">
-                ${planList.map(item => `
+                ${planList.length ? planList.map(item => `
                   <div class="ci-row ${item.done ? "is-done" : ""}" data-ci-item="${item.id}">
                     <span class="check-box ${item.done ? "checked" : ""}">${Icons.get("check", 12, 2.8)}</span>
                     <span class="ci-time">${esc(item.time)}</span>
                     <span class="ci-text">${esc(item.text)}</span>
-                    <span style="display:inline-flex;gap:4px;flex-shrink:0;">
+                    <span class="ci-row-actions">
                       <button type="button" class="mini-act-btn" data-ci-edit="${item.id}">Edit</button>
                       <button type="button" class="mini-act-btn danger" data-ci-del="${item.id}">×</button>
                     </span>
                   </div>
-                `).join("")}
+                `).join("") : `<p style="font-size:12.5px;color:var(--text-secondary);padding:10px 4px;">Belum ada aktivitas di fase ini. Klik "+ Tambah Aktivitas" di bawah.</p>`}
               </div>
 
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap;">
                 <button class="pill-btn brand" id="ci-add-plan-item" style="font-size:11.5px;">${Icons.get("plus", 13)} Tambah Aktivitas</button>
-                <button class="pill-btn" id="ci-reset-mode" style="font-size:11.5px;">${Icons.get("refresh", 13)} Reset checklist hari ini</button>
+                <span style="font-size:11px;color:var(--text-muted);">Edit/tambah item otomatis berlaku untuk hari berikutnya</span>
               </div>
             </div>
 
             <div style="display:flex;flex-direction:column;gap:14px;">
+              <!-- Interactive Daily Check-in History Calendar -->
+              <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
+                  <button type="button" class="icon-btn" id="ci-cal-prev" style="width:30px;height:30px;" aria-label="Bulan sebelumnya">‹</button>
+                  <div style="text-align:center;">
+                    <strong style="font-size:14.5px;display:block;">Kalender Check-in</strong>
+                    <span style="font-size:11.5px;color:var(--text-secondary);">${monthNames[viewMonth]} ${viewYear} • ${loggedDaysInMonth} hari tercatat</span>
+                  </div>
+                  <button type="button" class="icon-btn" id="ci-cal-next" style="width:30px;height:30px;" aria-label="Bulan berikutnya">›</button>
+                </div>
+                <div class="cal-grid">
+                  ${weekDays.map(w => `<div class="cal-head">${w}</div>`).join("")}
+                  ${calCells.map(cell => {
+                    if (!cell) return `<div class="cal-day muted" style="pointer-events:none;opacity:0;"></div>`;
+                    const isSel = selectedKey === cell.iso;
+                    const isTod = todayISO === cell.iso;
+                    const st = cell.stats;
+                    const cls = st.closed || st.pct >= 100 ? "ci-cal-complete" : st.hasData ? "ci-cal-partial" : "";
+                    const tip = st.hasData ? `${st.done}/${st.total} (${st.pct}%)${st.closed ? " • Hari ditutup" : ""}` : "Belum ada check-in";
+                    return `
+                      <button type="button" class="cal-day ${st.hasData ? "has-entry" : ""} ${cls} ${isSel ? "selected" : ""}" data-ci-date="${cell.iso}" title="${tip}" style="${isTod && !isSel ? "border:1.5px solid var(--rose-500);" : ""}">
+                        <span>${cell.d}</span>
+                        ${st.hasData ? `<span class="ci-cal-dot ${st.closed || st.pct >= 100 ? "done" : "part"}"></span>` : ""}
+                      </button>
+                    `;
+                  }).join("")}
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:9px;border-top:1px solid var(--border-subtle);font-size:11px;color:var(--text-secondary);gap:8px;flex-wrap:wrap;">
+                  <span><i class="ci-legend-dot part"></i> Sebagian • <i class="ci-legend-dot done"></i> 100% / Selesai</span>
+                  <button type="button" class="mini-act-btn" id="ci-cal-today">Hari Ini</button>
+                </div>
+              </div>
+
               <!-- Daily Setup & Energy/Mood -->
               <div class="card">
                 <strong style="font-size:15px;display:block;margin-bottom:10px;">Daily Setup & Top 3 Priorities</strong>
                 <div class="field-group" style="margin-bottom:10px;">
-                  <label class="field-label">Fokus Utama Hari Ini</label>
+                  <label class="field-label">Fokus Utama (${esc(selLabel)})</label>
                   <div class="field-input-wrap" style="height:40px;">
-                    <input id="ci-focus-inp" value="${esc(ci.dayFocus)}" placeholder="1 hal paling penting hari ini..." />
+                    <input id="ci-focus-inp" value="${esc(dayData.dayFocus)}" placeholder="1 hal paling penting hari ini..." />
                   </div>
                 </div>
 
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
                   <div class="grade-slider-row">
-                    <div><span>Energi Pagi</span><strong id="ci-energy-val">${ci.energy}/5</strong></div>
-                    <input type="range" id="ci-energy-sl" min="1" max="5" value="${ci.energy}" />
+                    <div><span>Energi Pagi</span><strong id="ci-energy-val">${dayData.energy}/5</strong></div>
+                    <input type="range" id="ci-energy-sl" min="1" max="5" value="${dayData.energy}" />
                   </div>
                   <div class="grade-slider-row">
-                    <div><span>Mood</span><strong id="ci-mood-val">${ci.moodScore}/5</strong></div>
-                    <input type="range" id="ci-mood-sl" min="1" max="5" value="${ci.moodScore}" />
+                    <div><span>Mood</span><strong id="ci-mood-val">${dayData.moodScore}/5</strong></div>
+                    <input type="range" id="ci-mood-sl" min="1" max="5" value="${dayData.moodScore}" />
                   </div>
                 </div>
 
@@ -133,12 +215,12 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                   <button type="button" class="mini-act-btn" id="ci-add-tp">+ Priority</button>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:7px;">
-                  ${(ci.topPriorities || []).map(tp => `
+                  ${(dayData.topPriorities || []).map(tp => `
                     <div class="ci-row ${tp.done ? "is-done" : ""}" data-tp-toggle="${tp.id}">
                       <span class="check-box ${tp.done ? "checked" : ""}">${Icons.get("check", 12, 2.8)}</span>
                       <span class="ws-tag" style="margin:0;">${esc(tp.level)}</span>
                       <span class="ci-text">${esc(tp.text)}</span>
-                      <span style="display:inline-flex;gap:4px;flex-shrink:0;">
+                      <span class="ci-row-actions">
                         <button type="button" class="mini-act-btn" data-tp-edit="${tp.id}">Edit</button>
                         <button type="button" class="mini-act-btn danger" data-tp-del="${tp.id}">×</button>
                       </span>
@@ -147,31 +229,31 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                 </div>
               </div>
 
-              <!-- Stickers of the Day (Video 1) -->
+              <!-- Stickers of the Day -->
               <div class="card">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                   <strong style="font-size:14.5px;">Stickers of the Day</strong>
-                  <span style="font-size:11px;color:var(--text-muted);">${(ci.stickers || []).length} dipilih</span>
+                  <span style="font-size:11px;color:var(--text-muted);">${(dayData.stickers || []).length} dipilih</span>
                 </div>
                 <div class="sticker-grid">
                   ${allStickers.map(st => {
-                    const active = (ci.stickers || []).includes(st);
+                    const active = (dayData.stickers || []).includes(st);
                     return `<button type="button" class="sticker-btn ${active ? "active" : ""}" data-sticker="${st}">${st}</button>`;
                   }).join("")}
                 </div>
               </div>
 
-              <!-- Close Your Day (Video 1 + Notion Checklist Penutup Hari) -->
+              <!-- Close Your Day -->
               <div class="card">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                   <strong style="font-size:14.5px;">Close Your Day</strong>
                   <span style="display:inline-flex;align-items:center;gap:6px;">
-                    <span class="ws-tag" style="margin:0;">${closedDone}/${(ci.closingChecklist || []).length} siap</span>
+                    <span class="ws-tag" style="margin:0;">${closedDone}/${(dayData.closingChecklist || []).length} siap</span>
                     <button type="button" class="mini-act-btn" id="ci-add-close-chk">+ Item</button>
                   </span>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
-                  ${(ci.closingChecklist || []).map(c => `
+                  ${(dayData.closingChecklist || []).map(c => `
                     <div class="ci-row ${c.done ? "is-done" : ""}" data-close-chk="${c.id}">
                       <span class="check-box ${c.done ? "checked" : ""}">${Icons.get("check", 12, 2.8)}</span>
                       <span class="ci-text">${esc(c.text)}</span>
@@ -181,18 +263,18 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                 </div>
 
                 <div style="display:grid;gap:8px;margin-bottom:10px;">
-                  <input class="mini-input" id="cd-best" value="${esc(ci.closeDay.bestMoment)}" placeholder="Best moment hari ini..." />
-                  <input class="mini-input" id="cd-learn" value="${esc(ci.closeDay.learned)}" placeholder="Hal yang kupelajari hari ini..." />
-                  <input class="mini-input" id="cd-tom" value="${esc(ci.closeDay.tomorrowWill)}" placeholder="Besok aku akan..." />
+                  <input class="mini-input" id="cd-best" value="${esc(dayData.closeDay?.bestMoment || "")}" placeholder="Best moment hari ini..." />
+                  <input class="mini-input" id="cd-learn" value="${esc(dayData.closeDay?.learned || "")}" placeholder="Hal yang kupelajari hari ini..." />
+                  <input class="mini-input" id="cd-tom" value="${esc(dayData.closeDay?.tomorrowWill || "")}" placeholder="Besok aku akan..." />
                 </div>
                 <button class="btn-primary" id="btn-close-day" style="height:42px;font-size:13px;">
-                  ${ci.closeDay.closed ? "✨ Hari Sudah Ditutup — Buka Lagi" : "🌙 Close My Day"}
+                  ${dayData.closeDay?.closed ? "✨ Hari Sudah Ditutup — Buka Lagi" : "🌙 Close My Day"}
                 </button>
               </div>
             </div>
           </div>
 
-          <!-- Coming Up & Task Tracker 2027 (Notion Task Tracker + Video 1 Reminders) -->
+          <!-- Coming Up & Task Tracker 2027 -->
           <div class="section-row">
             <h2>Coming Up — Task Tracker 2027 (${activeDeadlines.length} aktif)</h2>
             <button class="section-link" id="ci-add-dl-inline">+ Tambah tugas / deadline</button>
@@ -234,12 +316,72 @@ window.Notesy.Screens = window.Notesy.Screens || {};
         </div>
       `,
       bind(el, app) {
+        const selectDay = (iso) => {
+          const [y, m] = iso.split("-").map(Number);
+          Store.update(s => {
+            s.checkin.selectedDateKey = iso;
+            s.checkin.viewYear = y;
+            s.checkin.viewMonth = m - 1;
+          }, { skipCloudPush: true });
+          app.render(true);
+        };
+
         el.querySelector("#ci-back").addEventListener("click", () => app.navigate("home"));
+        el.querySelector("#ci-prev-day")?.addEventListener("click", () => selectDay(shiftISODate(selectedKey, -1)));
+        el.querySelector("#ci-next-day")?.addEventListener("click", () => selectDay(shiftISODate(selectedKey, 1)));
+        el.querySelector("#ci-jump-today")?.addEventListener("click", () => selectDay(todayISO));
+        el.querySelector("#ci-cal-today")?.addEventListener("click", () => selectDay(todayISO));
+
+        el.querySelector("#ci-cal-prev")?.addEventListener("click", () => {
+          Store.update(s => {
+            let m = Number.isInteger(s.checkin.viewMonth) ? s.checkin.viewMonth : now.getMonth();
+            let y = Number.isInteger(s.checkin.viewYear) ? s.checkin.viewYear : now.getFullYear();
+            m -= 1;
+            if (m < 0) { m = 11; y -= 1; }
+            s.checkin.viewMonth = m;
+            s.checkin.viewYear = y;
+          }, { skipCloudPush: true });
+          app.render(true);
+        });
+
+        el.querySelector("#ci-cal-next")?.addEventListener("click", () => {
+          Store.update(s => {
+            let m = Number.isInteger(s.checkin.viewMonth) ? s.checkin.viewMonth : now.getMonth();
+            let y = Number.isInteger(s.checkin.viewYear) ? s.checkin.viewYear : now.getFullYear();
+            m += 1;
+            if (m > 11) { m = 0; y += 1; }
+            s.checkin.viewMonth = m;
+            s.checkin.viewYear = y;
+          }, { skipCloudPush: true });
+          app.render(true);
+        });
+
+        el.querySelectorAll("[data-ci-date]").forEach(btn => {
+          btn.addEventListener("click", () => selectDay(btn.dataset.ciDate));
+        });
 
         el.querySelectorAll("[data-ci-mode]").forEach(btn => {
           btn.addEventListener("click", () => {
-            Store.update(s => { s.checkin.mode = btn.dataset.ciMode; });
-            app.toast(`Mode aktif: ${modeMeta[btn.dataset.ciMode].title}`);
+            const nextMode = btn.dataset.ciMode;
+            Store.update(s => {
+              const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+              d.mode = nextMode;
+              if (selectedKey >= todayISO) s.checkin.mode = nextMode;
+            });
+            app.toast(`Mode ${selLabel}: ${modeMeta[nextMode].title}`);
+            app.render(true);
+          });
+        });
+
+        el.querySelectorAll("[data-ci-item]").forEach(row => {
+          row.addEventListener("click", (e) => {
+            if (e.target.closest("[data-ci-edit]") || e.target.closest("[data-ci-del]")) return;
+            Store.update(s => {
+              const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+              const list = (d.plans && d.plans[d.mode || "good"]) || [];
+              const it = list.find(x => x.id === row.dataset.ciItem);
+              if (it) it.done = !it.done;
+            });
             app.render(true);
           });
         });
@@ -247,8 +389,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
         el.querySelectorAll("[data-ci-edit]").forEach(btn => {
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
-            const list = Store.get().checkin.plans[Store.get().checkin.mode] || [];
-            const it = list.find(x => x.id === btn.dataset.ciEdit);
+            const it = planList.find(x => x.id === btn.dataset.ciEdit);
             if (!it) return;
             app.openModal(`
               <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Edit Aktivitas</h3>
@@ -260,9 +401,18 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             `, (mEl) => {
               mEl.querySelector("#cie-form").addEventListener("submit", ev => {
                 ev.preventDefault();
+                const time = mEl.querySelector("#cie-time").value.trim() || it.time;
+                const text = mEl.querySelector("#cie-text").value.trim() || it.text;
                 Store.update(s => {
-                  const t = (s.checkin.plans[s.checkin.mode] || []).find(x => x.id === it.id);
-                  if (t) { t.time = mEl.querySelector("#cie-time").value.trim() || t.time; t.text = mEl.querySelector("#cie-text").value.trim() || t.text; }
+                  const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+                  const mKey = d.mode || "good";
+                  const t = (d.plans[mKey] || []).find(x => x.id === it.id);
+                  if (t) { t.time = time; t.text = text; }
+                  if (selectedKey >= todayISO) {
+                    const tpl = Store.ensureCheckinTemplates(s.checkin);
+                    const tt = (tpl.plans[mKey] || []).find(x => x.id === it.id);
+                    if (tt) { tt.time = time; tt.text = text; }
+                  }
                 });
                 app.closeModal();
                 app.toast("Aktivitas diperbarui!");
@@ -271,17 +421,58 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             });
           });
         });
+
         el.querySelectorAll("[data-ci-del]").forEach(btn => {
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
+            const id = btn.dataset.ciDel;
             Store.update(s => {
-              const m = s.checkin.mode;
-              s.checkin.plans[m] = (s.checkin.plans[m] || []).filter(x => x.id !== btn.dataset.ciDel);
+              const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+              const mKey = d.mode || "good";
+              d.plans[mKey] = (d.plans[mKey] || []).filter(x => x.id !== id);
+              if (selectedKey >= todayISO) {
+                const tpl = Store.ensureCheckinTemplates(s.checkin);
+                tpl.plans[mKey] = (tpl.plans[mKey] || []).filter(x => x.id !== id);
+              }
             });
             app.toast("Aktivitas dihapus");
             app.render(true);
           });
         });
+
+        el.querySelector("#ci-add-plan-item").addEventListener("click", () => {
+          app.openModal(`
+            <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Tambah Aktivitas ke ${esc(activeMeta.title)}</h3>
+            <form id="ci-add-form">
+              <div class="field-group"><label class="field-label">Jam / Waktu</label><div class="field-input-wrap"><input id="ci-new-time" placeholder="e.g. 19.30–20.30" value="19.30" required /></div></div>
+              <div class="field-group"><label class="field-label">Aktivitas</label><div class="field-input-wrap"><input id="ci-new-text" placeholder="e.g. Target belajar harian" required /></div></div>
+              <button type="submit" class="btn-primary">Simpan Aktivitas</button>
+            </form>
+          `, (mEl) => {
+            mEl.querySelector("#ci-add-form").addEventListener("submit", e => {
+              e.preventDefault();
+              const time = mEl.querySelector("#ci-new-time").value.trim() || "Fleksibel";
+              const text = mEl.querySelector("#ci-new-text").value.trim();
+              if (!text) return;
+              Store.update(s => {
+                const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+                const mKey = d.mode || "good";
+                const newId = "ci" + Date.now();
+                if (!d.plans[mKey]) d.plans[mKey] = [];
+                d.plans[mKey].push({ id: newId, time, text, done: false });
+                if (selectedKey >= todayISO) {
+                  const tpl = Store.ensureCheckinTemplates(s.checkin);
+                  if (!tpl.plans[mKey]) tpl.plans[mKey] = [];
+                  tpl.plans[mKey].push({ id: newId, time, text, done: false });
+                }
+              });
+              app.closeModal();
+              app.toast("✨ Aktivitas ditambahkan!");
+              app.render(true);
+            });
+          });
+        });
+
         el.querySelector("#ci-add-tp")?.addEventListener("click", () => {
           app.openModal(`
             <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Tambah Priority</h3>
@@ -293,17 +484,28 @@ window.Notesy.Screens = window.Notesy.Screens || {};
           `, (mEl) => {
             mEl.querySelector("#tp-add-form").addEventListener("submit", ev => {
               ev.preventDefault();
-              Store.update(s => { s.checkin.topPriorities.push({ id: "tp" + Date.now(), level: mEl.querySelector("#tpa-lvl").value.trim() || "P2", text: mEl.querySelector("#tpa-txt").value.trim(), done: false }); });
+              const level = mEl.querySelector("#tpa-lvl").value.trim() || "P2";
+              const text = mEl.querySelector("#tpa-txt").value.trim();
+              if (!text) return;
+              Store.update(s => {
+                const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+                const newId = "tp" + Date.now();
+                d.topPriorities.push({ id: newId, level, text, done: false });
+                if (selectedKey >= todayISO) {
+                  Store.ensureCheckinTemplates(s.checkin).topPriorities.push({ id: newId, level, text, done: false });
+                }
+              });
               app.closeModal();
               app.toast("Priority ditambahkan!");
               app.render(true);
             });
           });
         });
+
         el.querySelectorAll("[data-tp-edit]").forEach(btn => {
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
-            const tp = Store.get().checkin.topPriorities.find(x => x.id === btn.dataset.tpEdit);
+            const tp = (dayData.topPriorities || []).find(x => x.id === btn.dataset.tpEdit);
             if (!tp) return;
             app.openModal(`
               <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Edit Priority</h3>
@@ -315,9 +517,16 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             `, (mEl) => {
               mEl.querySelector("#tpe-form").addEventListener("submit", ev => {
                 ev.preventDefault();
+                const lvl = mEl.querySelector("#tpe-lvl").value.trim() || tp.level;
+                const txt = mEl.querySelector("#tpe-txt").value.trim() || tp.text;
                 Store.update(s => {
-                  const t = s.checkin.topPriorities.find(x => x.id === tp.id);
-                  if (t) { t.level = mEl.querySelector("#tpe-lvl").value.trim() || t.level; t.text = mEl.querySelector("#tpe-txt").value.trim() || t.text; }
+                  const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+                  const t = d.topPriorities.find(x => x.id === tp.id);
+                  if (t) { t.level = lvl; t.text = txt; }
+                  if (selectedKey >= todayISO) {
+                    const tt = Store.ensureCheckinTemplates(s.checkin).topPriorities.find(x => x.id === tp.id);
+                    if (tt) { tt.level = lvl; tt.text = txt; }
+                  }
                 });
                 app.closeModal();
                 app.toast("Priority diperbarui!");
@@ -326,14 +535,24 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             });
           });
         });
+
         el.querySelectorAll("[data-tp-del]").forEach(btn => {
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
-            Store.update(s => { s.checkin.topPriorities = s.checkin.topPriorities.filter(x => x.id !== btn.dataset.tpDel); });
+            const id = btn.dataset.tpDel;
+            Store.update(s => {
+              const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+              d.topPriorities = d.topPriorities.filter(x => x.id !== id);
+              if (selectedKey >= todayISO) {
+                const tpl = Store.ensureCheckinTemplates(s.checkin);
+                tpl.topPriorities = tpl.topPriorities.filter(x => x.id !== id);
+              }
+            });
             app.toast("Priority dihapus");
             app.render(true);
           });
         });
+
         el.querySelector("#ci-add-close-chk")?.addEventListener("click", () => {
           app.openModal(`
             <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Tambah Checklist Penutup</h3>
@@ -344,21 +563,40 @@ window.Notesy.Screens = window.Notesy.Screens || {};
           `, (mEl) => {
             mEl.querySelector("#cc-add-form").addEventListener("submit", ev => {
               ev.preventDefault();
-              Store.update(s => { s.checkin.closingChecklist.push({ id: "cc" + Date.now(), text: mEl.querySelector("#cca-txt").value.trim(), done: false }); });
+              const text = mEl.querySelector("#cca-txt").value.trim();
+              if (!text) return;
+              Store.update(s => {
+                const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+                const newId = "cc" + Date.now();
+                d.closingChecklist.push({ id: newId, text, done: false });
+                if (selectedKey >= todayISO) {
+                  Store.ensureCheckinTemplates(s.checkin).closingChecklist.push({ id: newId, text, done: false });
+                }
+              });
               app.closeModal();
               app.toast("Checklist ditambahkan!");
               app.render(true);
             });
           });
         });
+
         el.querySelectorAll("[data-close-del]").forEach(btn => {
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
-            Store.update(s => { s.checkin.closingChecklist = s.checkin.closingChecklist.filter(x => x.id !== btn.dataset.closeDel); });
+            const id = btn.dataset.closeDel;
+            Store.update(s => {
+              const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+              d.closingChecklist = d.closingChecklist.filter(x => x.id !== id);
+              if (selectedKey >= todayISO) {
+                const tpl = Store.ensureCheckinTemplates(s.checkin);
+                tpl.closingChecklist = tpl.closingChecklist.filter(x => x.id !== id);
+              }
+            });
             app.toast("Checklist dihapus");
             app.render(true);
           });
         });
+
         el.querySelectorAll("[data-dl-edit]").forEach(btn => {
           btn.addEventListener("click", () => {
             const dl = Store.get().deadlines.find(d => d.id === btn.dataset.dlEdit);
@@ -372,6 +610,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                   <div class="field-group"><label class="field-label">Area</label><div class="field-input-wrap"><input id="dle-area" value="${esc(dl.area)}" required /></div></div>
                   <div class="field-group"><label class="field-label">Deadline</label><div class="field-input-wrap"><input id="dle-date" type="date" value="${esc(dl.deadline)}" required /></div></div>
                 </div>
+                <div class="field-group"><label class="field-label">Jam Pengingat</label><div class="field-input-wrap"><input id="dle-time" type="time" value="${esc(dl.remindTime || "08:00")}" /></div></div>
                 <button type="submit" class="btn-primary">Simpan Perubahan</button>
               </form>
             `, (mEl) => {
@@ -384,76 +623,32 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                     t.nextAction = mEl.querySelector("#dle-next").value.trim();
                     t.area = mEl.querySelector("#dle-area").value.trim() || t.area;
                     t.deadline = mEl.querySelector("#dle-date").value || t.deadline;
+                    t.remindTime = mEl.querySelector("#dle-time")?.value || t.remindTime || "08:00";
                   }
                 });
                 app.closeModal();
                 app.toast("Deadline diperbarui!");
+                window.Notesy.Notifications?.checkScheduledAlerts();
                 app.render(true);
               });
             });
           });
         });
 
-        el.querySelectorAll("[data-ci-item]").forEach(row => {
-          row.addEventListener("click", () => {
-            Store.update(s => {
-              const list = s.checkin.plans[s.checkin.mode] || [];
-              const it = list.find(x => x.id === row.dataset.ciItem);
-              if (it) it.done = !it.done;
-            });
-            app.render(true);
-          });
-        });
-
-        el.querySelector("#ci-add-plan-item").addEventListener("click", () => {
-          app.openModal(`
-            <h3 style="font-size:17px;font-weight:700;margin-bottom:12px;">Tambah Aktivitas ke ${esc(activeMeta.title)}</h3>
-            <form id="ci-add-form">
-              <div class="field-group"><label class="field-label">Jam / Waktu</label><div class="field-input-wrap"><input id="ci-new-time" placeholder="e.g. 20.00–20.30" value="20.00" required /></div></div>
-              <div class="field-group"><label class="field-label">Aktivitas</label><div class="field-input-wrap"><input id="ci-new-text" placeholder="e.g. Review flashcards 15 menit" required /></div></div>
-              <button type="submit" class="btn-primary">Simpan Aktivitas</button>
-            </form>
-          `, (mEl) => {
-            mEl.querySelector("#ci-add-form").addEventListener("submit", e => {
-              e.preventDefault();
-              Store.update(s => {
-                const list = s.checkin.plans[s.checkin.mode] || [];
-                list.push({
-                  id: "ci" + Date.now(),
-                  time: mEl.querySelector("#ci-new-time").value.trim() || "Fleksibel",
-                  text: mEl.querySelector("#ci-new-text").value.trim(),
-                  done: false
-                });
-              });
-              app.closeModal();
-              app.toast("✨ Aktivitas ditambahkan!");
-              app.render(true);
-            });
-          });
-        });
-
-        el.querySelector("#ci-reset-mode").addEventListener("click", () => {
-          Store.update(s => {
-            (s.checkin.plans[s.checkin.mode] || []).forEach(x => { x.done = false; });
-          });
-          app.toast("Checklist hari ini di-reset!");
-          app.render(true);
-        });
-
         el.querySelector("#ci-focus-inp").addEventListener("input", (e) => {
-          Store.update(s => { s.checkin.dayFocus = e.target.value; });
+          Store.update(s => { Store.ensureCheckinDay(s.checkin, selectedKey).dayFocus = e.target.value; });
         });
         const enSl = el.querySelector("#ci-energy-sl");
         const enVal = el.querySelector("#ci-energy-val");
         enSl.addEventListener("input", (e) => { if (enVal) enVal.textContent = `${e.target.value}/5`; });
         enSl.addEventListener("change", (e) => {
-          Store.update(s => { s.checkin.energy = Number(e.target.value); });
+          Store.update(s => { Store.ensureCheckinDay(s.checkin, selectedKey).energy = Number(e.target.value); });
         });
         const moSl = el.querySelector("#ci-mood-sl");
         const moVal = el.querySelector("#ci-mood-val");
         moSl.addEventListener("input", (e) => { if (moVal) moVal.textContent = `${e.target.value}/5`; });
         moSl.addEventListener("change", (e) => {
-          Store.update(s => { s.checkin.moodScore = Number(e.target.value); });
+          Store.update(s => { Store.ensureCheckinDay(s.checkin, selectedKey).moodScore = Number(e.target.value); });
         });
 
         el.querySelectorAll("[data-dl-filter]").forEach(ch => {
@@ -464,9 +659,11 @@ window.Notesy.Screens = window.Notesy.Screens || {};
         });
 
         el.querySelectorAll("[data-tp-toggle]").forEach(row => {
-          row.addEventListener("click", () => {
+          row.addEventListener("click", (e) => {
+            if (e.target.closest("[data-tp-edit]") || e.target.closest("[data-tp-del]")) return;
             Store.update(s => {
-              const tp = s.checkin.topPriorities.find(x => x.id === row.dataset.tpToggle);
+              const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+              const tp = (d.topPriorities || []).find(x => x.id === row.dataset.tpToggle);
               if (tp) tp.done = !tp.done;
             });
             app.render(true);
@@ -477,30 +674,38 @@ window.Notesy.Screens = window.Notesy.Screens || {};
           btn.addEventListener("click", () => {
             const st = btn.dataset.sticker;
             Store.update(s => {
-              const list = s.checkin.stickers || [];
-              s.checkin.stickers = list.includes(st) ? list.filter(x => x !== st) : [...list, st];
+              const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+              const list = d.stickers || [];
+              d.stickers = list.includes(st) ? list.filter(x => x !== st) : [...list, st];
             });
             app.render(true);
           });
         });
 
         el.querySelectorAll("[data-close-chk]").forEach(row => {
-          row.addEventListener("click", () => {
+          row.addEventListener("click", (e) => {
+            if (e.target.closest("[data-close-del]")) return;
             Store.update(s => {
-              const it = s.checkin.closingChecklist.find(x => x.id === row.dataset.closeChk);
+              const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+              const it = (d.closingChecklist || []).find(x => x.id === row.dataset.closeChk);
               if (it) it.done = !it.done;
             });
             app.render(true);
           });
         });
 
-        el.querySelector("#cd-best").addEventListener("input", e => Store.update(s => { s.checkin.closeDay.bestMoment = e.target.value; }));
-        el.querySelector("#cd-learn").addEventListener("input", e => Store.update(s => { s.checkin.closeDay.learned = e.target.value; }));
-        el.querySelector("#cd-tom").addEventListener("input", e => Store.update(s => { s.checkin.closeDay.tomorrowWill = e.target.value; }));
+        el.querySelector("#cd-best").addEventListener("input", e => Store.update(s => { Store.ensureCheckinDay(s.checkin, selectedKey).closeDay.bestMoment = e.target.value; }));
+        el.querySelector("#cd-learn").addEventListener("input", e => Store.update(s => { Store.ensureCheckinDay(s.checkin, selectedKey).closeDay.learned = e.target.value; }));
+        el.querySelector("#cd-tom").addEventListener("input", e => Store.update(s => { Store.ensureCheckinDay(s.checkin, selectedKey).closeDay.tomorrowWill = e.target.value; }));
 
         el.querySelector("#btn-close-day").addEventListener("click", () => {
-          Store.update(s => { s.checkin.closeDay.closed = !s.checkin.closeDay.closed; });
-          app.toast(Store.get().checkin.closeDay.closed ? "🌙 Good job today! Hari selesai dengan tenang." : "Hari dibuka kembali.");
+          let closedNow = false;
+          Store.update(s => {
+            const d = Store.ensureCheckinDay(s.checkin, selectedKey);
+            d.closeDay.closed = !d.closeDay.closed;
+            closedNow = d.closeDay.closed;
+          });
+          app.toast(closedNow ? "🌙 Good job today! Hari tersimpan di kalender." : "Hari dibuka kembali.");
           app.render(true);
         });
 
@@ -539,6 +744,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
         });
 
         const openAddDeadline = () => {
+          const defaultDlDate = Store.getTodayISO(new Date(Date.now() + 3 * 86400000));
           app.openModal(`
             <h3 style="font-size:18px;font-weight:700;margin-bottom:12px;">Tambah Task / Deadline 2027</h3>
             <form id="dl-form">
@@ -564,9 +770,15 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                   </div>
                 </div>
               </div>
-              <div class="field-group">
-                <label class="field-label">Tanggal Deadline</label>
-                <div class="field-input-wrap"><input id="dl-date" type="date" value="2027-01-25" required /></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="field-group">
+                  <label class="field-label">Tanggal Deadline</label>
+                  <div class="field-input-wrap"><input id="dl-date" type="date" value="${defaultDlDate}" required /></div>
+                </div>
+                <div class="field-group">
+                  <label class="field-label">Jam Pengingat</label>
+                  <div class="field-input-wrap"><input id="dl-time" type="time" value="08:00" /></div>
+                </div>
               </div>
               <div class="field-group">
                 <label class="field-label">Next Action</label>
@@ -586,6 +798,8 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                   area: mEl.querySelector("#dl-area").value,
                   priority: mEl.querySelector("#dl-prio").value,
                   deadline: mEl.querySelector("#dl-date").value,
+                  remindTime: mEl.querySelector("#dl-time")?.value || "08:00",
+                  remind: true,
                   nextAction: mEl.querySelector("#dl-next").value.trim() || "Mulai 15 menit pertama",
                   progress: 0,
                   done: false
@@ -593,6 +807,7 @@ window.Notesy.Screens = window.Notesy.Screens || {};
               });
               app.closeModal();
               app.toast("Task Tracker 2027 diperbarui!");
+              window.Notesy.Notifications?.checkScheduledAlerts();
               app.render(true);
             });
           });

@@ -1637,8 +1637,11 @@ window.Notesy.Screens.journaling = () => {
     : todayISO;
 
   // Read entry using ISO key, falling back to legacy numeric day if needed
-  const selDayNum = Number(selectedKey.slice(8, 10));
-  const entryText = (j.entries && (j.entries[selectedKey] ?? (selectedKey === todayISO ? j.entries[j.selectedDate] : undefined))) || "";
+  // Read dual Morning & Night entry using ISO key (backward-compatible with legacy plain string)
+  const rawEntry = (j.entries && (j.entries[selectedKey] ?? (selectedKey === todayISO ? j.entries[j.selectedDate] : undefined)));
+  const entryObj = Store.normalizeJournalEntry(rawEntry);
+  const hasMorning = Boolean(entryObj.morning.trim());
+  const hasNight = Boolean(entryObj.night.trim());
 
   // Build real month calendar grid
   const firstDow = new Date(viewYear, viewMonth, 1).getDay();
@@ -1650,11 +1653,7 @@ window.Notesy.Screens.journaling = () => {
     calCells.push({ d, iso });
   }
 
-  const selParts = selectedKey.split("-");
-  const selLabel = selParts.length === 3
-    ? `${Number(selParts[2])} ${monthNames[Number(selParts[1]) - 1] || ""} ${selParts[0]}`
-    : `${selDayNum} ${monthNames[viewMonth]}`;
-
+  const selLabel = Store.formatISODateID(selectedKey);
   const gratefulList = Array.isArray(j.grateful) ? j.grateful : [];
 
   return {
@@ -1665,7 +1664,7 @@ window.Notesy.Screens.journaling = () => {
           <button class="icon-btn" id="jr-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
           <div class="sub-header-titles">
             <h1>Journaling</h1>
-            <p>${esc(selLabel)} • Mood check-in, rasa syukur & refleksi harian</p>
+            <p>${esc(selLabel)} • 2 Sesi (Pagi & Malam) • <span data-live-clock>${Store.formatTimeNow()}</span></p>
           </div>
           <button class="pill-btn brand" id="jr-add-grat" aria-label="Tambah Syukur">${Icons.get("plus", 14, 2.3)} Syukur</button>
         </div>
@@ -1721,13 +1720,34 @@ window.Notesy.Screens.journaling = () => {
               </form>
             </div>
 
-            <!-- Auto-saved Daily Reflection -->
-            <div class="card">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <strong style="font-size:14.5px;">Daily Reflection — ${esc(selLabel)}</strong>
-                <span id="jr-saved" style="font-size:12px;font-weight:700;color:var(--emerald-600);">✓ Tersimpan</span>
+            <!-- Sesi 1: Journaling Pagi -->
+            <div class="card jr-session-card jr-morning-card" style="margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="jr-session-badge morning">☀️ Sesi Pagi</span>
+                  <strong style="font-size:14.5px;">Journaling Pagi</strong>
+                </div>
+                <span id="jr-saved-morning" style="font-size:11.5px;font-weight:700;color:${hasMorning ? "var(--emerald-600)" : "var(--text-muted)"};">${hasMorning ? "✓ Terisi" : "Belum diisi"}</span>
               </div>
-              <textarea class="journal-textarea" id="jr-text" placeholder="Ceritakan harimu dengan bebas di sini...">${esc(entryText)}</textarea>
+              <p style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">
+                Niat pagi, emosi yang ingin dirasakan, dan 1 fokus utama hari ini (${esc(selLabel)}).
+              </p>
+              <textarea class="journal-textarea" id="jr-text-morning" style="min-height:115px;" placeholder="Pagi ini aku bersyukur & ingin fokus pada...">${esc(entryObj.morning)}</textarea>
+            </div>
+
+            <!-- Sesi 2: Journaling Malam -->
+            <div class="card jr-session-card jr-night-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="jr-session-badge night">🌙 Sesi Malam</span>
+                  <strong style="font-size:14.5px;">Journaling Malam</strong>
+                </div>
+                <span id="jr-saved-night" style="font-size:11.5px;font-weight:700;color:${hasNight ? "var(--emerald-600)" : "var(--text-muted)"};">${hasNight ? "✓ Terisi" : "Belum diisi"}</span>
+              </div>
+              <p style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">
+                Cerita hari ini, hal yang berjalan baik, pelajaran, dan pesan tenang sebelum tidur.
+              </p>
+              <textarea class="journal-textarea" id="jr-text-night" style="min-height:115px;" placeholder="Malam ini aku bangga sudah... / Besok aku ingin...">${esc(entryObj.night)}</textarea>
             </div>
           </div>
 
@@ -1742,18 +1762,22 @@ window.Notesy.Screens.journaling = () => {
               ${weekDays.map(w => `<div class="cal-head">${w}</div>`).join("")}
               ${calCells.map(cell => {
                 if (!cell) return `<div class="cal-day muted" style="pointer-events:none;opacity:0;"></div>`;
-                const hasEntry = Boolean(j.entries && j.entries[cell.iso]);
+                const ce = Store.normalizeJournalEntry(j.entries && j.entries[cell.iso]);
+                const hasM = Boolean(ce.morning.trim());
+                const hasN = Boolean(ce.night.trim());
+                const hasAny = hasM || hasN;
                 const isSelected = selectedKey === cell.iso;
                 const isToday = todayISO === cell.iso;
                 return `
-                  <button type="button" class="cal-day ${hasEntry ? "has-entry" : ""} ${isSelected ? "selected" : ""}" data-ciso="${cell.iso}" style="${isToday && !isSelected ? "border:1.5px solid var(--rose-500);" : ""}">
-                    ${cell.d}
+                  <button type="button" class="cal-day ${hasAny ? "has-entry" : ""} ${isSelected ? "selected" : ""}" data-ciso="${cell.iso}" title="${hasM && hasN ? "Pagi & Malam terisi" : hasM ? "Pagi terisi" : hasN ? "Malam terisi" : ""}" style="${isToday && !isSelected ? "border:1.5px solid var(--rose-500);" : ""}">
+                    <span>${cell.d}</span>
+                    ${hasAny ? `<span class="jr-cal-dots">${hasM ? `<i class="dot-am"></i>` : ""}${hasN ? `<i class="dot-pm"></i>` : ""}</span>` : ""}
                   </button>
                 `;
               }).join("")}
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);font-size:11.5px;color:var(--text-secondary);">
-              <span>Titik berwarna = ada refleksi</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);font-size:11.5px;color:var(--text-secondary);gap:8px;flex-wrap:wrap;">
+              <span>☀️ Pagi • 🌙 Malam</span>
               <button type="button" class="mini-act-btn" id="jr-go-today">Hari Ini</button>
             </div>
           </div>
@@ -1901,27 +1925,44 @@ window.Notesy.Screens.journaling = () => {
           s.journal.viewYear = now.getFullYear();
           s.journal.viewMonth = now.getMonth();
           s.journal.selectedDateKey = todayISO;
+          s.journal.selectedDate = now.getDate();
         });
         app.render(true);
       });
 
       el.querySelectorAll("[data-ciso]").forEach(btn => {
         btn.addEventListener("click", () => {
-          Store.update(s => { s.journal.selectedDateKey = btn.dataset.ciso; });
+          Store.update(s => {
+            s.journal.selectedDateKey = btn.dataset.ciso;
+            s.journal.selectedDate = Number(btn.dataset.ciso.slice(8, 10)) || now.getDate();
+          });
           app.render(true);
         });
       });
 
-      const ta = el.querySelector("#jr-text");
-      const badge = el.querySelector("#jr-saved");
-      ta?.addEventListener("input", () => {
-        if (badge) badge.textContent = "Menyimpan...";
+      const saveSession = (part, value, badgeEl) => {
+        if (badgeEl) badgeEl.textContent = "Menyimpan...";
         Store.update(s => {
           s.journal.entries = s.journal.entries || {};
-          s.journal.entries[selectedKey] = ta.value;
+          const cur = Store.normalizeJournalEntry(s.journal.entries[selectedKey]);
+          cur[part] = value;
+          s.journal.entries[selectedKey] = cur;
         });
-        setTimeout(() => { if (badge) badge.textContent = "✓ Tersimpan"; }, 220);
-      });
+        setTimeout(() => {
+          if (badgeEl) {
+            badgeEl.textContent = value.trim() ? "✓ Tersimpan" : "Belum diisi";
+            badgeEl.style.color = value.trim() ? "var(--emerald-600)" : "var(--text-muted)";
+          }
+        }, 200);
+      };
+
+      const taM = el.querySelector("#jr-text-morning");
+      const badgeM = el.querySelector("#jr-saved-morning");
+      taM?.addEventListener("input", () => saveSession("morning", taM.value, badgeM));
+
+      const taN = el.querySelector("#jr-text-night");
+      const badgeN = el.querySelector("#jr-saved-night");
+      taN?.addEventListener("input", () => saveSession("night", taN.value, badgeN));
     }
   };
 };
@@ -1956,6 +1997,7 @@ window.Notesy.Screens.finance = () => {
         donutTrack: "rgba(15, 23, 42, 0.08)"
       };
 
+  const incomes = state.finance.transactions.filter(t => t.type === "income");
   const expenses = state.finance.transactions.filter(t => t.type === "expense");
   const maxExp = Math.max(...expenses.map(e => e.amount), 1);
 
@@ -1971,7 +2013,7 @@ window.Notesy.Screens.finance = () => {
           <button class="icon-btn" id="fin-back" aria-label="Back">${Icons.get("back", 18, 2.2)}</button>
           <div class="sub-header-titles">
             <h1>Financial Records</h1>
-            <p>Arus kas, pengeluaran bulanan & alokasi tabungan</p>
+            <p>Arus kas, pemasukan & pengeluaran bulanan • ${Store.formatFullDateID()}</p>
           </div>
           <button class="pill-btn brand" id="fin-add" aria-label="Tambah Transaksi">${Icons.get("plus", 14, 2.3)} Transaksi</button>
         </div>
@@ -1980,23 +2022,55 @@ window.Notesy.Screens.finance = () => {
           <small>Total Net Balance</small>
           <h2>${Store.formatIDR(fin.balance)}</h2>
           <div class="io-grid">
-            <div class="io-box">
-              <span style="color:${palette.heroInc};font-weight:700;">Income (${fin.incomePct}%)</span>
+            <div class="io-box" id="fin-hero-income-box" style="cursor:pointer;" title="Klik untuk edit pemasukan">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span style="color:${palette.heroInc};font-weight:700;">Pemasukan (${fin.incomePct}%)</span>
+                <span style="font-size:10.5px;padding:2px 7px;border-radius:99px;background:rgba(255,255,255,0.16);color:#fff;font-weight:700;">✏️ Edit</span>
+              </div>
               <strong>${Store.formatIDR(fin.income)}</strong>
             </div>
-            <div class="io-box">
-              <span style="color:${palette.heroExp};font-weight:700;">Expenses (${fin.expensePct}%)</span>
+            <div class="io-box" id="fin-hero-expense-box" style="cursor:pointer;" title="Klik untuk tambah pengeluaran">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span style="color:${palette.heroExp};font-weight:700;">Pengeluaran (${fin.expensePct}%)</span>
+                <span style="font-size:10.5px;padding:2px 7px;border-radius:99px;background:rgba(255,255,255,0.16);color:#fff;font-weight:700;">+ Catat</span>
+              </div>
               <strong>${Store.formatIDR(fin.expense)}</strong>
             </div>
           </div>
         </div>
 
         <div class="seg-tabs">
-          <button class="seg-tab ${tab === "overview" ? "active" : ""}" data-ftab="overview">Spending Breakdown</button>
-          <button class="seg-tab ${tab === "banks" ? "active" : ""}" data-ftab="banks">Bank & Transaksi</button>
+          <button class="seg-tab ${tab === "overview" ? "active" : ""}" data-ftab="overview">Ringkasan & Pemasukan</button>
+          <button class="seg-tab ${tab === "banks" ? "active" : ""}" data-ftab="banks">Bank & Semua Transaksi</button>
         </div>
 
         ${tab === "overview" ? `
+          <!-- Direct Editable Income Section -->
+          <div class="card" style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+              <div>
+                <strong style="font-size:15px;display:block;">💰 Pemasukan (Income)</strong>
+                <span style="font-size:11.5px;color:var(--text-secondary);">Klik Edit untuk ubah nominal pemasukan atau tambah sumber baru</span>
+              </div>
+              <button type="button" class="pill-btn brand" id="fin-add-income" style="padding:6px 12px;font-size:11.5px;">+ Pemasukan</button>
+            </div>
+            ${incomes.length ? incomes.map(inc => `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border-subtle);">
+                <div style="min-width:0;flex:1;">
+                  <strong style="font-size:13.5px;display:block;">${esc(inc.title)}</strong>
+                  <span style="font-size:11.5px;color:var(--text-muted);">${esc(inc.category)} • ${esc(inc.date)}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                  <strong style="font-family:var(--font-mono);font-size:13.5px;color:${palette.income};">+${Store.formatIDR(inc.amount)}</strong>
+                  <button type="button" class="mini-act-btn" data-tx-edit="${inc.id}">Edit</button>
+                  <button type="button" class="mini-act-btn danger" data-tx-del="${inc.id}" aria-label="Hapus pemasukan">×</button>
+                </div>
+              </div>
+            `).join("") : `
+              <p style="font-size:12.5px;color:var(--text-secondary);text-align:center;padding:10px 0;">Belum ada catatan pemasukan. Klik "+ Pemasukan" untuk menambahkan.</p>
+            `}
+          </div>
+
           <div class="card">
             <div class="donut-row">
               <svg width="88" height="88" viewBox="0 0 88 88" style="flex-shrink:0;">
@@ -2020,11 +2094,14 @@ window.Notesy.Screens.finance = () => {
                 return `
                   <div>
                     <div style="display:flex;justify-content:space-between;align-items:center;font-size:13.5px;gap:8px;">
-                      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                      <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
                         <span style="width:9px;height:9px;border-radius:50%;background:${tone};flex-shrink:0;"></span>
                         <strong style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(ex.title)}</strong>
                       </div>
-                      <strong style="font-family:var(--font-mono);color:${tone};flex-shrink:0;">${Store.formatIDR(ex.amount)}</strong>
+                      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                        <strong style="font-family:var(--font-mono);color:${tone};">${Store.formatIDR(ex.amount)}</strong>
+                        <button type="button" class="mini-act-btn" data-tx-edit="${ex.id}">Edit</button>
+                      </div>
                     </div>
                     <div class="bar-track" style="height:8px;"><div class="bar-fill" style="width:${pct}%;background:${tone};"></div></div>
                   </div>
@@ -2092,35 +2169,44 @@ window.Notesy.Screens.finance = () => {
         });
       });
 
-      const openTxModal = (existing = null) => {
+      const openTxModal = (existing = null, defaultType = "expense") => {
+        const initType = existing ? existing.type : defaultType;
+        const todayStr = Store.getTodayISO();
+        const initDate = existing?.date && /^\d{4}-\d{2}-\d{2}$/.test(existing.date) ? existing.date : todayStr;
         app.openModal(`
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-            <h3 style="font-size:18px;font-weight:800;">${existing ? "Edit Transaksi" : "Catat Transaksi"}</h3>
+            <h3 style="font-size:18px;font-weight:800;">${existing ? (initType === "income" ? "Edit Pemasukan" : "Edit Pengeluaran") : (initType === "income" ? "Tambah Pemasukan" : "Catat Transaksi")}</h3>
             <button type="button" class="icon-btn" id="tx-close" style="width:34px;height:34px;">${Icons.get("close", 16)}</button>
           </div>
           <form id="tx-form">
             <div class="field-group">
               <label class="field-label">Keterangan</label>
-              <div class="field-input-wrap"><input id="tx-title" value="${esc(existing?.title || "")}" placeholder="Contoh: Kopi & Makan Siang" required /></div>
+              <div class="field-input-wrap"><input id="tx-title" value="${esc(existing?.title || "")}" placeholder="${initType === "income" ? "Contoh: Uang Bulanan / Gaji / Freelance" : "Contoh: Kopi & Makan Siang"}" required /></div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
               <div class="field-group">
                 <label class="field-label">Nominal (IDR)</label>
-                <div class="field-input-wrap"><input id="tx-amt" type="number" min="1000" step="1000" value="${existing?.amount || ""}" placeholder="50000" required /></div>
+                <div class="field-input-wrap"><input id="tx-amt" type="number" min="0" step="1000" value="${existing?.amount ?? ""}" placeholder="50000" required /></div>
               </div>
               <div class="field-group">
                 <label class="field-label">Jenis</label>
                 <select id="tx-type" class="mini-input" style="height:44px;width:100%;">
-                  <option value="expense" ${(existing?.type || "expense") === "expense" ? "selected" : ""}>Pengeluaran</option>
-                  <option value="income" ${existing?.type === "income" ? "selected" : ""}>Pemasukan</option>
+                  <option value="expense" ${initType === "expense" ? "selected" : ""}>Pengeluaran</option>
+                  <option value="income" ${initType === "income" ? "selected" : ""}>Pemasukan</option>
                 </select>
               </div>
             </div>
-            <div class="field-group">
-              <label class="field-label">Kategori</label>
-              <div class="field-input-wrap"><input id="tx-cat" value="${esc(existing?.category || "")}" placeholder="Makan, Transport, Gaji, Tabungan..." /></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="field-group">
+                <label class="field-label">Kategori</label>
+                <div class="field-input-wrap"><input id="tx-cat" value="${esc(existing?.category || (initType === "income" ? "Pemasukan" : ""))}" placeholder="Makan, Transport, Gaji..." /></div>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Tanggal</label>
+                <div class="field-input-wrap"><input id="tx-date" type="date" value="${esc(initDate)}" /></div>
+              </div>
             </div>
-            <button type="submit" class="btn-primary">${existing ? "Simpan Perubahan" : "Tambah Transaksi"}</button>
+            <button type="submit" class="btn-primary">${existing ? "Simpan Perubahan" : "Simpan Transaksi"}</button>
           </form>
         `, (mEl) => {
           mEl.querySelector("#tx-close")?.addEventListener("click", () => app.closeModal());
@@ -2129,12 +2215,13 @@ window.Notesy.Screens.finance = () => {
             const title = mEl.querySelector("#tx-title").value.trim();
             const amount = Number(mEl.querySelector("#tx-amt").value);
             const type = mEl.querySelector("#tx-type").value;
-            const category = mEl.querySelector("#tx-cat").value.trim() || (type === "income" ? "Income" : "Lifestyle");
-            if (!title || !amount) return;
+            const category = mEl.querySelector("#tx-cat").value.trim() || (type === "income" ? "Pemasukan" : "Pengeluaran");
+            const date = mEl.querySelector("#tx-date").value || todayStr;
+            if (!title || !Number.isFinite(amount) || amount < 0) return;
             Store.update(s => {
               if (existing) {
                 const t = s.finance.transactions.find(x => x.id === existing.id);
-                if (t) { t.title = title; t.amount = amount; t.type = type; t.category = category; }
+                if (t) { t.title = title; t.amount = amount; t.type = type; t.category = category; t.date = date; }
               } else {
                 s.finance.transactions.unshift({
                   id: "tx" + Date.now(),
@@ -2142,23 +2229,29 @@ window.Notesy.Screens.finance = () => {
                   category,
                   type,
                   amount,
-                  date: "Hari ini",
+                  date,
                   color: type === "income" ? "#9AE0C1" : "#F0A8BA"
                 });
               }
             });
             app.closeModal();
-            app.toast(existing ? "Transaksi diperbarui!" : "Transaksi ditambahkan!");
+            app.toast(existing ? "Transaksi diperbarui!" : (type === "income" ? "💰 Pemasukan ditambahkan!" : "Transaksi ditambahkan!"));
             app.render(true);
           });
         });
       };
 
-      el.querySelector("#fin-add").addEventListener("click", () => openTxModal(null));
+      el.querySelector("#fin-add").addEventListener("click", () => openTxModal(null, "expense"));
+      el.querySelector("#fin-add-income")?.addEventListener("click", () => openTxModal(null, "income"));
+      el.querySelector("#fin-hero-income-box")?.addEventListener("click", () => {
+        const firstInc = Store.get().finance.transactions.find(t => t.type === "income");
+        openTxModal(firstInc || null, "income");
+      });
+      el.querySelector("#fin-hero-expense-box")?.addEventListener("click", () => openTxModal(null, "expense"));
       el.querySelectorAll("[data-tx-edit]").forEach(btn => {
         btn.addEventListener("click", () => {
           const tx = Store.get().finance.transactions.find(x => x.id === btn.dataset.txEdit);
-          if (tx) openTxModal(tx);
+          if (tx) openTxModal(tx, tx.type);
         });
       });
       el.querySelectorAll("[data-tx-del]").forEach(btn => {

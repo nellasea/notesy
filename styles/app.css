@@ -4903,6 +4903,86 @@ body.mobile-preview .workspace-grid-4 { grid-template-columns: repeat(2, 1fr); }
   border-color: transparent;
 }
 
+/* ================= V51: DUAL JOURNALING (PAGI & MALAM) + CHECK-IN CALENDAR ================= */
+.jr-session-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.jr-session-badge.morning {
+  background: rgba(235, 168, 72, 0.16);
+  color: #A6651A;
+}
+.jr-session-badge.night {
+  background: rgba(110, 94, 178, 0.16);
+  color: #554799;
+}
+[data-theme="dark"] .jr-session-badge.morning {
+  background: rgba(242, 199, 155, 0.18);
+  color: #F6D2A7;
+}
+[data-theme="dark"] .jr-session-badge.night {
+  background: rgba(196, 186, 240, 0.18);
+  color: #D4CCF7;
+}
+
+.cal-day {
+  flex-direction: column;
+  gap: 2px;
+}
+.jr-cal-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  line-height: 1;
+}
+.jr-cal-dots .dot-am,
+.jr-cal-dots .dot-pm {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.jr-cal-dots .dot-am { background: #E3A047; }
+.jr-cal-dots .dot-pm { background: #7B6DD1; }
+.cal-day.selected .jr-cal-dots .dot-am { background: #FFE2A8; }
+.cal-day.selected .jr-cal-dots .dot-pm { background: #E2DCFF; }
+
+.ci-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.ci-cal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.ci-cal-dot.part { background: var(--rose-500); }
+.ci-cal-dot.done { background: #3B9B74; }
+[data-theme="dark"] .ci-cal-dot.done { background: #8CE0BC; }
+.cal-day.selected .ci-cal-dot.part { background: #FFD6E0; }
+.cal-day.selected .ci-cal-dot.done { background: #B8F5DA; }
+
+.ci-legend-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  vertical-align: middle;
+  margin-right: 3px;
+}
+.ci-legend-dot.part { background: var(--rose-500); }
+.ci-legend-dot.done { background: #3B9B74; }
+[data-theme="dark"] .ci-legend-dot.done { background: #8CE0BC; }
+
 
 
 
