@@ -1,5 +1,5 @@
-/* Notesy Offline-Ready Service Worker v52 (Network-First + Background Web Push + Deep-Link Click Routing) */
-const CACHE_NAME = "notesy-pwa-v52";
+/* Notesy Offline-Ready Service Worker v53 (Network-First + Background Web Push + Deep-Link Click Routing) */
+const CACHE_NAME = "notesy-pwa-v53";
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,7 +7,8 @@ const ASSETS = [
   "./styles/tokens.css?v=45",
   "./styles/app.css?v=52",
   "./js/icons.js?v=49",
-  "./js/store.js?v=52",
+  "./js/store.js?v=53",
+  "./js/i18n.js?v=53",
   "./js/supabase-sync.js?v=51",
   "./js/themes.js?v=1",
   "./js/motion.js?v=2",
@@ -16,11 +17,11 @@ const ASSETS = [
   "./js/screens/auth.js?v=41",
   "./js/screens/home.js?v=50",
   "./js/screens/workspaces.js?v=52",
-  "./js/screens/social.js?v=50",
+  "./js/screens/social.js?v=53",
   "./js/screens/life-os.js?v=52",
   "./js/screens/life-extra.js?v=50",
   "./js/screens/bloom-views.js?v=50",
-  "./js/app.js?v=51",
+  "./js/app.js?v=53",
   "./icons/notesy-logo.png?v=12",
   "./icons/apple-touch-icon.png",
   "./icons/icon-512.png",

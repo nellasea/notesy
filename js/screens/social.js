@@ -482,8 +482,30 @@ window.Notesy.Screens.profile = () => {
         </div>
 
         <div class="bento-2col">
-          <!-- Left: Appearance, Planning Hours & Preferences -->
+          <!-- Left: Language, Appearance, Planning Hours & Preferences -->
           <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <strong style="font-size:15px;">🌐 ${(state.preferences?.language === "en") ? "App Language" : "Bahasa Aplikasi"}</strong>
+                <span class="ws-tag" style="margin:0;">${(state.preferences?.language === "en") ? "🇬🇧 English" : "🇮🇩 Indonesia"}</span>
+              </div>
+              <p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">
+                ${(state.preferences?.language === "en") ? "Choose the primary language for all Notesy menus, dates, and features." : "Pilih bahasa utama untuk seluruh menu, tanggal, dan fitur Notesy."}
+              </p>
+              <div class="theme-cards">
+                <button type="button" class="theme-pick ${(state.preferences?.language || "id") === "id" ? "active" : ""}" data-pick-lang="id" style="text-align:left;padding:12px 14px;">
+                  <div style="font-size:24px;line-height:1;margin-bottom:6px;">🇮🇩</div>
+                  <strong style="font-size:13.5px;display:block;">Bahasa Indonesia</strong>
+                  <span style="font-size:11px;color:var(--text-muted);">Tampilan & tanggal Indonesia</span>
+                </button>
+                <button type="button" class="theme-pick ${state.preferences?.language === "en" ? "active" : ""}" data-pick-lang="en" style="text-align:left;padding:12px 14px;">
+                  <div style="font-size:24px;line-height:1;margin-bottom:6px;">🇬🇧</div>
+                  <strong style="font-size:13.5px;display:block;">English</strong>
+                  <span style="font-size:11px;color:var(--text-muted);">Full English interface</span>
+                </button>
+              </div>
+            </div>
+
             <div class="card">
               <strong style="font-size:15px;display:block;margin-bottom:4px;">Look & Atmosphere</strong>
               <p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">Pilih tampilan Cherry Cream (terang) atau Burgundy Velvet (gelap).</p>
@@ -873,6 +895,18 @@ window.Notesy.Screens.profile = () => {
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       };
+
+      el.querySelectorAll("[data-pick-lang]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const target = btn.dataset.pickLang === "en" ? "en" : "id";
+          if (window.Notesy.I18n) {
+            window.Notesy.I18n.setLang(target, app);
+          } else {
+            Store.update(s => { s.preferences.language = target; });
+            app.render(true);
+          }
+        });
+      });
 
       el.querySelectorAll("[data-pick-theme]").forEach(btn => {
         btn.addEventListener("click", () => {

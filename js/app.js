@@ -102,6 +102,7 @@
     `;
     modalRoot.classList.add("open");
     modalRoot.setAttribute("aria-hidden", "false");
+    window.Notesy.I18n?.apply(modalRoot);
     if (onMount) onMount(modalRoot);
   }
 
@@ -558,6 +559,7 @@
 
     const sc = assistantEl.querySelector("#ai-scroll");
     if (sc) sc.scrollTop = sc.scrollHeight;
+    window.Notesy.I18n?.apply(assistantEl);
   }
 
   function toggleAssistant(force) {
@@ -645,6 +647,7 @@
       if (!preserveScroll) window.Notesy.Motion.animateEntrance(viewport);
       else window.Notesy.Motion.attachTilt(viewport);
     }
+    window.Notesy.I18n?.apply(document.body);
     window.Notesy.Notifications?.updateBellBadges();
   }
 

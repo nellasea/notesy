@@ -10,6 +10,13 @@ window.Notesy.Store = (() => {
   const DAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const MONTHS_SHORT_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function isEnglishPref() {
+    try { return Boolean(typeof state !== "undefined" && state && state.preferences && state.preferences.language === "en"); }
+    catch (_) { return false; }
+  }
 
   function formatDateISO(d) {
     const dt = d instanceof Date ? d : new Date();
@@ -27,20 +34,24 @@ window.Notesy.Store = (() => {
     const year = now.getFullYear();
     const hh = String(now.getHours()).padStart(2, "0");
     const mm = String(now.getMinutes()).padStart(2, "0");
+    const en = isEnglishPref();
+    const wName = en ? DAYS_EN[dow] : DAYS_ID[dow];
+    const mName = en ? MONTHS_EN[monthIdx] : MONTHS_ID[monthIdx];
+    const mShort = en ? MONTHS_SHORT_EN[monthIdx] : MONTHS_SHORT[monthIdx];
     return {
       now,
       iso: formatDateISO(now),
       year,
       monthIdx,
-      monthName: MONTHS_ID[monthIdx],
-      monthShort: MONTHS_SHORT[monthIdx],
+      monthName: mName,
+      monthShort: mShort,
       dayNum,
       dow,
-      weekdayId: DAYS_ID[dow],
+      weekdayId: wName,
       weekdayEn: DAYS_EN[dow],
       shortLabel: `${DAYS_SHORT[dow]} ${dayNum}`,
-      fullLabel: `${DAYS_ID[dow]}, ${dayNum} ${MONTHS_SHORT[monthIdx]} ${year}`,
-      heroPill: `${DAYS_ID[dow].toUpperCase()} • ${dayNum} ${MONTHS_SHORT[monthIdx].toUpperCase()} ${year}`,
+      fullLabel: `${wName}, ${dayNum} ${mShort} ${year}`,
+      heroPill: `${wName.toUpperCase()} • ${dayNum} ${mShort.toUpperCase()} ${year}`,
       timeStr: `${hh}:${mm}`
     };
   }
@@ -121,6 +132,7 @@ window.Notesy.Store = (() => {
         focusInterests: ["Study & Exams", "Daily Habits", "Personal Finance", "Journaling"]
       },
       preferences: {
+        language: "id", // "id" (Bahasa Indonesia) | "en" (English)
         reminders: true,
         autoSync: true,
         focusMode: false,
