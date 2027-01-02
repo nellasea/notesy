@@ -1216,14 +1216,190 @@ window.Notesy.Screens.study = (params = {}) => {
   };
 };
 
-/* 3. HABITS & WELLNESS (Contoh 1 Supercharge: Slide Workout + Steps Ring + Days Without + Habit Library!) */
+/* Built-in Web Motion Pedometer (Counts steps automatically using phone accelerometer while active) */
+window.Notesy.StepsTracker = window.Notesy.StepsTracker || (() => {
+  let active = false;
+  let sensorDetected = false;
+  let sensorMsg = "";
+  let gx = 0, gy = 0, gz = 0;
+  let hasGravity = false;
+  let aboveThreshold = false;
+  let lastStepMs = 0;
+  let pendingSteps = 0;
+  let flushTimer = null;
+  let probeTimer = null;
+
+  function updateStepsDOM() {
+    const Store = window.Notesy.Store;
+    if (!Store) return;
+    const w = Store.get().workout || {};
+    const steps = Number(w.steps || 0) + pendingSteps;
+    const goal = Math.max(500, Number(w.stepsGoal || 7500));
+    const pct = Math.min(100, Math.round((steps / goal) * 100));
+    const sr = 36, scirc = 2 * Math.PI * sr, soff = scirc - (pct / 100) * scirc;
+    const km = (steps * 0.00072).toFixed(2);
+    const kcal = Math.round(steps * 0.04);
+
+    document.querySelectorAll("[data-steps-count]").forEach(el => { el.textContent = steps.toLocaleString(); });
+    document.querySelectorAll("[data-steps-pct]").forEach(el => { el.textContent = `${pct}% of goal`; });
+    document.querySelectorAll("[data-steps-ring]").forEach(el => { el.setAttribute("stroke-dashoffset", soff.toFixed(1)); });
+    document.querySelectorAll("[data-steps-km]").forEach(el => { el.textContent = `${km} km`; });
+    document.querySelectorAll("[data-steps-kcal]").forEach(el => { el.textContent = `${kcal} kcal`; });
+    document.querySelectorAll("[data-steps-status]").forEach(el => {
+      if (active && sensorDetected) {
+        el.innerHTML = `<span class="steps-live-dot"></span>Sensor gerak aktif • menghitung otomatis`;
+      } else if (active) {
+        el.innerHTML = sensorMsg || `<span class="steps-live-dot"></span>Menunggu sensor gerak HP...`;
+      } else {
+        el.textContent = sensorMsg || `Auto-reset tiap hari • Aktifkan sensor saat jalan`;
+      }
+    });
+  }
+
+  function flushToStore() {
+    if (!pendingSteps) return;
+    const add = pendingSteps;
+    pendingSteps = 0;
+    const Store = window.Notesy.Store;
+    if (!Store) return;
+    const todayISO = Store.getTodayISO();
+    Store.update(s => {
+      if (!s.workout) return;
+      s.workout.stepsDate = todayISO;
+      s.workout.steps = Math.min(99999, Number(s.workout.steps || 0) + add);
+      if (!s.workout.stepsLog || typeof s.workout.stepsLog !== "object") s.workout.stepsLog = {};
+      s.workout.stepsLog[todayISO] = s.workout.steps;
+    });
+  }
+
+  function onMotion(e) {
+    const accNoG = e.acceleration;
+    const accG = e.accelerationIncludingGravity;
+    let ax = 0, ay = 0, az = 0;
+    if (accNoG && (accNoG.x !== null || accNoG.y !== null || accNoG.z !== null)) {
+      ax = Number(accNoG.x || 0);
+      ay = Number(accNoG.y || 0);
+      az = Number(accNoG.z || 0);
+    } else if (accG && (accG.x !== null || accG.y !== null || accG.z !== null)) {
+      const rx = Number(accG.x || 0), ry = Number(accG.y || 0), rz = Number(accG.z || 0);
+      if (!hasGravity) { gx = rx; gy = ry; gz = rz; hasGravity = true; }
+      const alpha = 0.85;
+      gx = alpha * gx + (1 - alpha) * rx;
+      gy = alpha * gy + (1 - alpha) * ry;
+      gz = alpha * gz + (1 - alpha) * rz;
+      ax = rx - gx;
+      ay = ry - gy;
+      az = rz - gz;
+    } else {
+      return;
+    }
+
+    if (!sensorDetected) {
+      sensorDetected = true;
+      sensorMsg = "";
+      updateStepsDOM();
+    }
+
+    const mag = Math.hypot(ax, ay, az);
+    const now = Date.now();
+    // Human walking impulse peak (~1.45 m/s^2) with 330ms debounce (~3 steps/sec max)
+    if (mag > 1.45 && !aboveThreshold && now - lastStepMs >= 330) {
+      aboveThreshold = true;
+      lastStepMs = now;
+      pendingSteps += 1;
+      updateStepsDOM();
+      if (!flushTimer) {
+        flushTimer = setTimeout(() => {
+          flushTimer = null;
+          flushToStore();
+        }, 2500);
+      }
+    } else if (mag < 0.65) {
+      aboveThreshold = false;
+    }
+  }
+
+  async function start(app) {
+    if (active) return true;
+    if (typeof window === "undefined" || !("DeviceMotionEvent" in window)) {
+      sensorMsg = "Browser/perangkat ini tidak mendukung sensor gerak — gunakan Sinkron Apple Health.";
+      updateStepsDOM();
+      if (app) app.toast("Perangkat ini tidak punya sensor gerak. Pakai Sinkron/Edit manual ya!");
+      return false;
+    }
+    try {
+      if (typeof DeviceMotionEvent.requestPermission === "function") {
+        const perm = await DeviceMotionEvent.requestPermission();
+        if (perm !== "granted") {
+          sensorMsg = "Izin Motion & Orientation ditolak. Aktifkan di Settings Safari/Browser.";
+          updateStepsDOM();
+          if (app) app.toast("Izin sensor gerak ditolak oleh iOS/browser.");
+          return false;
+        }
+      }
+    } catch (_) {
+      sensorMsg = "Gagal meminta izin sensor gerak — pastikan dibuka lewat HTTPS.";
+      updateStepsDOM();
+      if (app) app.toast("Izin sensor gerak perlu dibuka lewat HTTPS.");
+      return false;
+    }
+
+    active = true;
+    sensorDetected = false;
+    hasGravity = false;
+    sensorMsg = "";
+    window.addEventListener("devicemotion", onMotion, true);
+    window.Notesy.Store?.update(s => { if (s.workout) s.workout.autoSteps = true; }, { skipCloudPush: true });
+    updateStepsDOM();
+
+    clearTimeout(probeTimer);
+    probeTimer = setTimeout(() => {
+      if (active && !sensorDetected) {
+        sensorMsg = "Sensor tidak terdeteksi (laptop/PC) — gunakan tombol Sinkron Apple Health / Edit.";
+        updateStepsDOM();
+      }
+    }, 2000);
+
+    if (app) app.toast("👟 Auto Step Counter aktif! Bawa HP sambil jalan.");
+    return true;
+  }
+
+  function stop(app) {
+    if (!active) return;
+    active = false;
+    clearTimeout(probeTimer);
+    if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+    flushToStore();
+    window.removeEventListener("devicemotion", onMotion, true);
+    window.Notesy.Store?.update(s => { if (s.workout) s.workout.autoSteps = false; }, { skipCloudPush: true });
+    sensorMsg = "";
+    updateStepsDOM();
+    if (app) app.toast("Auto Step Counter dijeda.");
+  }
+
+  return {
+    isActive: () => active,
+    hasSensor: () => sensorDetected,
+    getMessage: () => sensorMsg,
+    start,
+    stop,
+    updateDOM: updateStepsDOM
+  };
+})();
+
+/* 3. HABITS & WELLNESS (Auto Pedometer Steps + Move My Body + Days Without + Habit Tracker) */
 window.Notesy.Screens.habits = () => {
-  const { Icons, Store } = window.Notesy;
+  const { Icons, Store, StepsTracker } = window.Notesy;
   const state = Store.get();
   const stats = Store.getHabitStats();
   const dayLetters = ["M", "T", "W", "T", "F", "S", "Today"];
-  const stepsPct = Math.min(100, Math.round((state.workout.steps / state.workout.stepsGoal) * 100));
+  const steps = Number(state.workout.steps || 0);
+  const stepsGoal = Math.max(500, Number(state.workout.stepsGoal || 7500));
+  const stepsPct = Math.min(100, Math.round((steps / stepsGoal) * 100));
   const sr = 36, scirc = 2 * Math.PI * sr, soff = scirc - (stepsPct / 100) * scirc;
+  const stepsKm = (steps * 0.00072).toFixed(2);
+  const stepsKcal = Math.round(steps * 0.04);
+  const sensorOn = Boolean(StepsTracker && StepsTracker.isActive());
 
   return {
     activeTab: "habits",
@@ -1235,30 +1411,42 @@ window.Notesy.Screens.habits = () => {
             <h1>Habits & Wellness</h1>
             <p>${stats.doneToday} of ${stats.total} completed today (${stats.pct}%)</p>
           </div>
-          <button class="pill-btn" id="hab-library">${Icons.get("layers", 13)} Library</button>
           <button class="icon-btn accent" id="hab-add" aria-label="Add Habit">${Icons.get("plus", 19, 2.3)}</button>
         </div>
 
-        <!-- Tactile Workout Slide-to-Complete + Steps Ring (Contoh 1 & 2!) -->
+        <!-- Auto Pedometer Steps Ring + Tactile Workout Slide-to-Complete -->
         <div class="wellness-row">
           <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:15px;">Steps</strong>
-              <span class="ws-tag" style="margin:0;">${stepsPct}% of goal</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong style="font-size:15px;">👟 Steps Hari Ini</strong>
+              <span class="ws-tag" style="margin:0;" data-steps-pct>${stepsPct}% of goal</span>
             </div>
             <div style="display:flex;align-items:center;gap:16px;margin-top:12px;">
-              <svg width="86" height="86" viewBox="0 0 86 86" style="flex-shrink:0;">
+              <svg width="88" height="88" viewBox="0 0 86 86" style="flex-shrink:0;">
                 <circle cx="43" cy="43" r="${sr}" stroke="var(--bg-subtle)" stroke-width="8" fill="none" />
-                <circle cx="43" cy="43" r="${sr}" stroke="var(--rose-500)" stroke-width="8" fill="none"
+                <circle data-steps-ring cx="43" cy="43" r="${sr}" stroke="var(--rose-500)" stroke-width="8" fill="none"
                   stroke-linecap="round" stroke-dasharray="${scirc.toFixed(1)}" stroke-dashoffset="${soff.toFixed(1)}"
-                  transform="rotate(-90 43 43)" />
-                <text x="43" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="currentColor">${state.workout.steps.toLocaleString()}</text>
-                <text x="43" y="54" text-anchor="middle" font-size="8.5" fill="var(--text-muted)">of ${state.workout.stepsGoal.toLocaleString()}</text>
+                  transform="rotate(-90 43 43)" style="transition:stroke-dashoffset 0.25s ease;" />
+                <text data-steps-count x="43" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="currentColor">${steps.toLocaleString()}</text>
+                <text x="43" y="54" text-anchor="middle" font-size="8.5" fill="var(--text-muted)">of ${stepsGoal.toLocaleString()}</text>
               </svg>
-              <div style="display:flex;flex-direction:column;gap:8px;flex:1;">
-                <button class="pill-btn brand" id="btn-add-steps">+ 1,000 steps</button>
-                <button class="pill-btn" id="btn-reset-steps">Reset</button>
+              <div style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:0;">
+                <button type="button" class="pill-btn ${sensorOn ? "brand" : "brand"}" id="btn-toggle-auto-steps" style="${sensorOn ? "background:linear-gradient(135deg,#2E9E68,#1E7A4E);" : ""}">
+                  ${sensorOn ? "⏸ Auto Sensor: AKTIF" : "▶ Aktifkan Auto Sensor"}
+                </button>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="pill-btn" id="btn-sync-steps" style="flex:1;font-size:11.5px;">✏️ Sinkron Health</button>
+                  <button type="button" class="pill-btn" id="btn-add-steps" style="font-size:11.5px;" title="Tambah cepat 500 langkah">+500</button>
+                </div>
               </div>
+            </div>
+            <div class="steps-meta-row">
+              <span>📍 <strong data-steps-km>${stepsKm} km</strong></span>
+              <span>🔥 <strong data-steps-kcal>${stepsKcal} kcal</strong></span>
+              <span data-steps-status>${sensorOn ? `<span class="steps-live-dot"></span>Sensor gerak aktif • menghitung otomatis` : `Auto-reset tiap hari • Aktifkan sensor saat jalan`}</span>
+            </div>
+            <div class="steps-hint-note">
+              💡 <strong>Info iPhone / Web:</strong> Sensor gerak otomatis menghitung langkah saat Notesy terbuka. Karena browser/PWA tidak diberi akses langsung ke data Apple Health saat layar terkunci, kamu bisa samakan angka total dari aplikasi <em>Health</em> iPhone lewat tombol <strong>Sinkron Health</strong>.
             </div>
           </div>
 
@@ -1370,14 +1558,68 @@ window.Notesy.Screens.habits = () => {
     bind(el, app) {
       el.querySelector("#hab-back").addEventListener("click", () => app.navigate("home"));
 
-      el.querySelector("#btn-add-steps").addEventListener("click", () => {
-        Store.update(s => { s.workout.steps = Math.min(20000, s.workout.steps + 1000); });
-        app.toast("👟 +1,000 steps added!");
+      el.querySelector("#btn-toggle-auto-steps")?.addEventListener("click", async () => {
+        if (StepsTracker.isActive()) {
+          StepsTracker.stop(app);
+        } else {
+          await StepsTracker.start(app);
+        }
         app.render(true);
       });
-      el.querySelector("#btn-reset-steps").addEventListener("click", () => {
-        Store.update(s => { s.workout.steps = 0; });
+
+      el.querySelector("#btn-add-steps")?.addEventListener("click", () => {
+        const todayISO = Store.getTodayISO();
+        Store.update(s => {
+          s.workout.stepsDate = todayISO;
+          s.workout.steps = Math.min(99999, Number(s.workout.steps || 0) + 500);
+          if (!s.workout.stepsLog || typeof s.workout.stepsLog !== "object") s.workout.stepsLog = {};
+          s.workout.stepsLog[todayISO] = s.workout.steps;
+        });
+        app.toast("👟 +500 langkah ditambahkan!");
         app.render(true);
+      });
+
+      el.querySelector("#btn-sync-steps")?.addEventListener("click", () => {
+        const w = Store.get().workout || {};
+        app.openModal(`
+          <h3 style="font-size:17px;font-weight:800;margin-bottom:4px;">👟 Sinkron Steps / Apple Health</h3>
+          <p style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">Samakan total langkah hari ini dengan angka dari aplikasi <strong>Apple Health</strong> di iPhone, atau atur target harianmu.</p>
+          <form id="steps-sync-form">
+            <div class="field-group">
+              <label class="field-label">Total Langkah Hari Ini</label>
+              <div class="field-input-wrap"><input id="st-sync-val" type="number" min="0" max="99999" step="1" value="${Number(w.steps || 0)}" required /></div>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Target Langkah Harian</label>
+              <div class="field-input-wrap"><input id="st-sync-goal" type="number" min="500" max="50000" step="500" value="${Number(w.stepsGoal || 7500)}" required /></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:4px;">
+              <button type="submit" class="btn-primary" style="flex:1;">Simpan Langkah</button>
+              <button type="button" class="pill-btn" id="st-sync-zero" style="padding:10px 14px;">Reset 0</button>
+            </div>
+          </form>
+        `, (mEl) => {
+          mEl.querySelector("#st-sync-zero")?.addEventListener("click", () => {
+            const inp = mEl.querySelector("#st-sync-val");
+            if (inp) inp.value = "0";
+          });
+          mEl.querySelector("#steps-sync-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const val = Math.max(0, Math.min(99999, Math.round(Number(mEl.querySelector("#st-sync-val").value) || 0)));
+            const goal = Math.max(500, Math.min(50000, Math.round(Number(mEl.querySelector("#st-sync-goal").value) || 7500)));
+            const todayISO = Store.getTodayISO();
+            Store.update(s => {
+              s.workout.stepsDate = todayISO;
+              s.workout.steps = val;
+              s.workout.stepsGoal = goal;
+              if (!s.workout.stepsLog || typeof s.workout.stepsLog !== "object") s.workout.stepsLog = {};
+              s.workout.stepsLog[todayISO] = val;
+            });
+            app.closeModal();
+            app.toast(`👟 Steps hari ini diperbarui: ${val.toLocaleString()} langkah!`);
+            app.render(true);
+          });
+        });
       });
       el.querySelector("#workout-slide").addEventListener("click", () => {
         Store.update(s => {
@@ -1539,44 +1781,6 @@ window.Notesy.Screens.habits = () => {
         dot.addEventListener("click", (e) => {
           e.stopPropagation();
           toggleHabitDay(dot.dataset.hid, Number(dot.dataset.didx));
-        });
-      });
-
-      // Habit Library Modal (Contoh 1!)
-      el.querySelector("#hab-library").addEventListener("click", () => {
-        const library = [
-          "No phone 30 min before bed",
-          "2 litres of water daily",
-          "Pilates or stretch 3x a week",
-          "Journal 5 minutes every night",
-          "Save 15% of monthly allowance",
-          "Review 5 flashcards after class"
-        ];
-        app.openModal(`
-          <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">Habit Library</h3>
-          <p style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">Tap + to add a curated 2027 habit straight to your tracker.</p>
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            ${library.map(name => `
-              <button class="card" data-lib-add="${name}" style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center;box-shadow:none;">
-                <strong style="font-size:13px;">${name}</strong>
-                <span class="pill-btn brand" style="padding:4px 10px;font-size:11px;">+ Add</span>
-              </button>
-            `).join("")}
-          </div>
-        `, (mEl) => {
-          mEl.querySelectorAll("[data-lib-add]").forEach(btn => {
-            btn.addEventListener("click", () => {
-              const name = btn.dataset.libAdd;
-              Store.update(s => {
-                if (!s.habits.some(h => h.name === name)) {
-                  s.habits.unshift({ id: "h" + Date.now(), name, streak: 1, days: [0, 0, 0, 0, 0, 0, 1] });
-                }
-              });
-              app.closeModal();
-              app.toast(`Added "${name}"`);
-              app.render(true);
-            });
-          });
         });
       });
 

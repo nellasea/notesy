@@ -4983,6 +4983,83 @@ body.mobile-preview .workspace-grid-4 { grid-template-columns: repeat(2, 1fr); }
 .ci-legend-dot.done { background: #3B9B74; }
 [data-theme="dark"] .ci-legend-dot.done { background: #8CE0BC; }
 
+/* ================= V52: ENLARGED CHECK-IN ARROWS & AUTO STEPS SENSOR ================= */
+.ci-nav-arrow {
+  width: 46px !important;
+  height: 46px !important;
+  min-width: 46px;
+  border-radius: 14px !important;
+  border: 1.5px solid var(--border-strong) !important;
+  background: var(--bg-subtle) !important;
+  color: var(--text-primary) !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.ci-nav-arrow:hover {
+  background: var(--rose-500) !important;
+  border-color: var(--rose-500) !important;
+  color: #fff !important;
+  transform: scale(1.05);
+}
+.ci-nav-arrow:active { transform: scale(0.95); }
+.ci-nav-arrow.sm {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px;
+  border-radius: 12px !important;
+}
+[data-theme="dark"] .ci-nav-arrow {
+  background: rgba(255, 240, 245, 0.1) !important;
+  border-color: rgba(255, 224, 232, 0.28) !important;
+  color: #FFF4F7 !important;
+}
+[data-theme="dark"] .ci-nav-arrow:hover {
+  background: var(--rose-500) !important;
+  border-color: var(--rose-500) !important;
+  color: #fff !important;
+}
+
+.steps-live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34C759;
+  margin-right: 5px;
+  box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.55);
+  animation: stepsPulse 1.6s infinite;
+}
+@keyframes stepsPulse {
+  0% { box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.55); }
+  70% { box-shadow: 0 0 0 7px rgba(52, 199, 89, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(52, 199, 89, 0); }
+}
+.steps-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.steps-hint-note {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+[data-theme="dark"] .steps-hint-note {
+  background: rgba(255, 240, 245, 0.06);
+  color: rgba(255, 232, 238, 0.8);
+}
+
 
 
 

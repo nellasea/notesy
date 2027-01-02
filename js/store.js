@@ -177,8 +177,11 @@ window.Notesy.Store = (() => {
       workout: {
         name: "Daily Walk & Stretch",
         minutes: 30,
-        steps: 2500,
+        steps: 0,
         stepsGoal: 7500,
+        stepsDate: today.iso,
+        stepsLog: {},
+        autoSteps: false,
         done: false
       },
       daysWithout: [
@@ -786,6 +789,18 @@ window.Notesy.Store = (() => {
       target.journal.viewYear = t.year;
       target.journal.viewMonth = t.monthIdx;
       changed = true;
+    }
+    if (target.workout) {
+      if (!target.workout.stepsLog || typeof target.workout.stepsLog !== "object") target.workout.stepsLog = {};
+      if (target.workout.stepsDate && target.workout.stepsDate !== t.iso) {
+        target.workout.stepsLog[target.workout.stepsDate] = Number(target.workout.steps || 0);
+        target.workout.steps = Number(target.workout.stepsLog[t.iso] || 0);
+        target.workout.stepsDate = t.iso;
+        changed = true;
+      } else if (!target.workout.stepsDate) {
+        target.workout.stepsDate = t.iso;
+        changed = true;
+      }
     }
     if (force || dayRolledOver) {
       target.calendar2027.selectedMonth = t.monthIdx;

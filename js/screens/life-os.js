@@ -86,9 +86,11 @@ window.Notesy.Screens = window.Notesy.Screens || {};
 
           <!-- Per-Day Date Bar (No Manual Reset Needed!) -->
           <div class="card ci-date-bar" style="margin-bottom:14px;">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;">
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="icon-btn" id="ci-prev-day" style="width:34px;height:34px;" aria-label="Hari sebelumnya">‹</button>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;">
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                <button type="button" class="icon-btn ci-nav-arrow" id="ci-prev-day" aria-label="Hari sebelumnya" title="Hari sebelumnya">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
                 <div>
                   <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
                     <strong style="font-size:15px;">📅 ${esc(selLabel)}</strong>
@@ -96,7 +98,9 @@ window.Notesy.Screens = window.Notesy.Screens || {};
                   </div>
                   <span style="font-size:11.5px;color:var(--text-secondary);">Setiap tanggal punya catatan sendiri — besok otomatis mulai segar tanpa perlu reset</span>
                 </div>
-                <button type="button" class="icon-btn" id="ci-next-day" style="width:34px;height:34px;" aria-label="Hari berikutnya">›</button>
+                <button type="button" class="icon-btn ci-nav-arrow" id="ci-next-day" aria-label="Hari berikutnya" title="Hari berikutnya">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
               </div>
               ${!isSelectedToday ? `<button type="button" class="pill-btn brand" id="ci-jump-today" style="font-size:11.5px;">Kembali ke Hari Ini</button>` : `<span style="font-size:11.5px;font-weight:700;color:var(--emerald-600);">✓ Auto-simpan per hari</span>`}
             </div>
@@ -158,13 +162,17 @@ window.Notesy.Screens = window.Notesy.Screens || {};
             <div style="display:flex;flex-direction:column;gap:14px;">
               <!-- Interactive Daily Check-in History Calendar -->
               <div class="card">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
-                  <button type="button" class="icon-btn" id="ci-cal-prev" style="width:30px;height:30px;" aria-label="Bulan sebelumnya">‹</button>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;">
+                  <button type="button" class="icon-btn ci-nav-arrow sm" id="ci-cal-prev" aria-label="Bulan sebelumnya" title="Bulan sebelumnya">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                  </button>
                   <div style="text-align:center;">
                     <strong style="font-size:14.5px;display:block;">Kalender Check-in</strong>
                     <span style="font-size:11.5px;color:var(--text-secondary);">${monthNames[viewMonth]} ${viewYear} • ${loggedDaysInMonth} hari tercatat</span>
                   </div>
-                  <button type="button" class="icon-btn" id="ci-cal-next" style="width:30px;height:30px;" aria-label="Bulan berikutnya">›</button>
+                  <button type="button" class="icon-btn ci-nav-arrow sm" id="ci-cal-next" aria-label="Bulan berikutnya" title="Bulan berikutnya">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </button>
                 </div>
                 <div class="cal-grid">
                   ${weekDays.map(w => `<div class="cal-head">${w}</div>`).join("")}
