@@ -1,5 +1,5 @@
-/* Notesy Offline-Ready Service Worker v54 (Network-First + Background Web Push + Deep-Link Click Routing) */
-const CACHE_NAME = "notesy-pwa-v54";
+/* Notesy Offline-Ready Service Worker v55 (Network-First + Background Web Push + Deep-Link Click Routing) */
+const CACHE_NAME = "notesy-pwa-v55";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,7 +8,7 @@ const ASSETS = [
   "./styles/app.css?v=52",
   "./js/icons.js?v=49",
   "./js/store.js?v=53",
-  "./js/i18n.js?v=54",
+  "./js/i18n.js?v=55",
   "./js/supabase-sync.js?v=51",
   "./js/themes.js?v=1",
   "./js/motion.js?v=2",
