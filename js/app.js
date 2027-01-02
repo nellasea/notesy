@@ -83,7 +83,7 @@
   function toast(message) {
     const t = document.createElement("div");
     t.className = "toast";
-    t.textContent = message;
+    t.textContent = window.Notesy.I18n ? window.Notesy.I18n.translateString(String(message || "")) : message;
     toastRoot.appendChild(t);
     setTimeout(() => {
       t.style.opacity = "0";
